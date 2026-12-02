@@ -1,0 +1,482 @@
+; meet: a node, in B. Two nodes meet as SPEC section 7 says, whatever each is written in (B or C):
+;   bmeet STORE listen PORT SECONDS [ADDRESS]    wait up to SECONDS for a node to arrive at PORT (every interface);
+;                                                ADDRESS (host:port): where others may reach this node, told to peers
+;   bmeet STORE reach A.B.C.D PORT               reach the node at that IPv4 address and port
+; Each says who it is, where it can be reached, whom it knows and what it holds; each proves it holds the key behind
+; its id; then each gives what the other lacks, read against what both hold (the remainder only), the lower id first;
+; each leaves knowing everyone the other knew. A source is accepted only if its own counts give its name.
+; Two B nodes read the exchange with the highest reading both read (each says so in its address's last byte: 8 to 2);
+; with a C node, reading 1.
+use "coder.b"
+use "counts.b"
+use "ed25519.b"
+
+whole ARG u8
+whole SDIR0 u8      ; the store's directory and a 0 byte
+whole ADDR u8       ; where this node may be reached (96 bytes, zero-padded)
+whole FN u8         ; a file name in the store
+whole DL u8         ; the store's entries
+whole NL u64        ; the names of the sources this node holds, ascending
+whole THEIRS u64    ; the names the other holds
+whole ME u8         ; this node's id: its public key, 64 hex digits
+whole KF u8
+whole KW u8
+whole PI u8         ; peers: ids (64 each) and addresses (96 each, zero-padded)
+whole PA u8
+whole CH1 u8        ; the challenges: this node's, the other's
+whole CH2 u8
+whole GW u8         ; what this node writes: its greeting, a source's header
+whole TI u8         ; what the other said: its id, address, peers, sources, signature
+whole TA u8
+whole T4 u8
+whole TP u8
+whole TN u8
+whole TSG u8
+whole TPK u8
+whole MYPK u8
+whole H8 u8
+whole PF u8
+whole GOT u64       ; the names received in this meeting, ascending
+whole NOW u64
+whole NL2 u64
+whole GOT2 u64       ; what this node holds after it: what it held merged with what it received
+
+; ---- small acts on bytes ----
+act fixed_path {    ; PW: SDIR/FN and a 0 byte
+  make PW #SDIR + #FN + 2
+  walk j from 0 to #SDIR { PW[j] = SDIR[j] }
+  PW[#SDIR] = 47
+  walk j from 0 to #FN { PW[#SDIR + 1 + j] = FN[j] }
+  PW[#SDIR + 1 + #FN] = 0
+}
+
+act hexdigit {  ; hv: the value of hex digit hc, or 16 if it is not one
+  shares hc hv
+  hv = 16
+  when hc >= 48 and hc <= 57 { hv = hc - 48 }
+  when hc >= 97 and hc <= 102 { hv = hc - 87 }
+}
+
+act decimal {  ; dv: ARG read as a decimal number
+  shares dv
+  dv = 0
+  walk j from 0 to #ARG { dv = dv * 10 + ARG[j] - 48 }
+}
+
+; ---- the store ----
+act load_store {
+  shares haskey haspeers hc hv nhold
+  list DL from path SDIR0
+  make NL 4096
+  nhold = 0
+  haskey = 0
+  haspeers = 0
+  q = 0
+  walk {
+    close when q >= #DL
+    nb0 = q + 19
+    ln = 0
+    walk { close when DL[nb0 + ln] == 0  ln += 1 }
+    when ln == 20 and DL[nb0 + 16] == 46 and DL[nb0 + 17] == 99 and DL[nb0 + 18] == 110 and DL[nb0 + 19] == 116 {
+      v = 0
+      okh = 1
+      walk j from 0 to 16 {
+        hc = DL[nb0 + j]
+        do hexdigit
+        when hv == 16 { okh = 0 }
+        v = (v << 4) | (hv & 15)
+      }
+      when okh == 1 and nhold < 4096 { NL[nhold] = v  nhold += 1 }
+    }
+    when ln == 8 {
+      text FN "node.key"
+      same = 1
+      walk j from 0 to 8 { when DL[nb0 + j] != FN[j] { same = 0 } }
+      when same == 1 { haskey = 1 }
+    }
+    when ln == 9 {
+      text FN "peers.txt"
+      same = 1
+      walk j from 0 to 9 { when DL[nb0 + j] != FN[j] { same = 0 } }
+      when same == 1 { haspeers = 1 }
+    }
+    q += DL.2[q + 16]
+  }
+  ; ascending
+  walk ni from 1 to nhold {
+    nj = ni
+    walk {
+      close when nj == 0
+      close when NL[nj - 1] <= NL[nj]
+      tv = NL[nj]  NL[nj] = NL[nj - 1]  NL[nj - 1] = tv
+      nj -= 1
+    }
+  }
+}
+
+act load_key {  ; the node's key: its seed (never shown) into BY[0..32), its public key into BY[32..64) and ME
+  shares haskey hc hv
+  text FN "node.key"
+  do fixed_path
+  when haskey == 1 {
+    take KF from path PW
+    when #KF < 64 { say "node.key is not a key\n"  end 1 }
+    walk j from 0 to 32 {
+      hc = KF[2 * j]
+      do hexdigit
+      hi4 = hv
+      hc = KF[2 * j + 1]
+      do hexdigit
+      when hi4 == 16 or hv == 16 { say "node.key is not a key\n"  end 1 }
+      BY[j] = (hi4 << 4) | hv
+    }
+  } else {
+    random KF 32
+    make KW 65
+    walk j from 0 to 32 {
+      BY[j] = KF[j]
+      v = KF[j] >> 4
+      when v < 10 { KW[2 * j] = 48 + v } else { KW[2 * j] = 87 + v }
+      v = KF[j] & 15
+      when v < 10 { KW[2 * j + 1] = 48 + v } else { KW[2 * j + 1] = 87 + v }
+    }
+    KW[64] = 10
+    give KW 65 to path PW secret
+  }
+  do ed_public
+  make ME 65
+  walk j from 0 to 32 {
+    v = BY[32 + j] >> 4
+    when v < 10 { ME[2 * j] = 48 + v } else { ME[2 * j] = 87 + v }
+    v = BY[32 + j] & 15
+    when v < 10 { ME[2 * j + 1] = 48 + v } else { ME[2 * j + 1] = 87 + v }
+  }
+  ME[64] = 10
+  text FN "node.id"
+  do fixed_path
+  give ME 65 to path PW
+}
+
+act load_peers {  ; peers.txt: "id address" a line, "-" for none
+  shares haspeers np
+  make PI 1024 * 64
+  make PA 1024 * 96
+  np = 0
+  when haspeers == 1 {
+    text FN "peers.txt"
+    do fixed_path
+    take PF from path PW
+    q = 0
+    walk {
+      close when q + 64 > #PF or np >= 1024
+      walk j from 0 to 64 { PI[64 * np + j] = PF[q + j] }
+      q += 65
+      ln = 0
+      walk {
+        close when q >= #PF
+        close when PF[q] == 10
+        when ln < 95 { PA[96 * np + ln] = PF[q]  ln += 1 }
+        q += 1
+      }
+      q += 1
+      np += 1
+    }
+  }
+}
+
+act add_peer {  ; the peer in AP_ID[0..64) at AP_AD (96, zero-padded): known from now on
+  shares np
+  same = 1
+  walk j from 0 to 64 { when GW[j] != ME[j] { same = 0 } }
+  when same == 0 {
+    found = 1024
+    walk pi2 from 0 to np {
+      sm = 1
+      walk j from 0 to 64 { when PI[64 * pi2 + j] != GW[j] { sm = 0 } }
+      when sm == 1 { found = pi2  close }
+    }
+    empty = 1
+    when GW[64] != 0 and not (GW[64] == 45 and GW[65] == 0) { empty = 0 }
+    when found < 1024 {
+      when empty == 0 { walk j from 0 to 96 { PA[96 * found + j] = GW[64 + j] } }
+    } else {
+      when np < 1024 {
+        walk j from 0 to 64 { PI[64 * np + j] = GW[j] }
+        walk j from 0 to 96 { PA[96 * np + j] = GW[64 + j] }
+        when GW[64] == 0 { PA[96 * np] = 45 }
+        np += 1
+      }
+    }
+  }
+}
+
+act save_peers {
+  shares np
+  make PF np * 162 + 1
+  q = 0
+  walk pi2 from 0 to np {
+    walk j from 0 to 64 { PF[q + j] = PI[64 * pi2 + j] }
+    PF[q + 64] = 32
+    q += 65
+    when PA[96 * pi2] == 0 { PF[q] = 45  q += 1 }
+    walk j from 0 to 96 {
+      close when PA[96 * pi2 + j] == 0
+      PF[q] = PA[96 * pi2 + j]
+      q += 1
+    }
+    PF[q] = 10
+    q += 1
+  }
+  text FN "peers.txt"
+  do fixed_path
+  give PF q to path PW
+}
+
+; ---- the meeting ----
+act meeting {
+  shares cname cpos fclose fshort ftwo growing hc hv link mn n nhold nmw nord np nsrc op reading sdir sfx state stexts
+  shares vok
+  ; 1. a challenge each way
+  random CH1 32
+  pass CH1 32 to link
+  hear CH2 32 from link
+  ; 2. who each is, where it can be reached, whom it knows, what it holds
+  make GW 168 + 161 * np + 8 * nhold
+  walk j from 0 to 64 { GW[j] = ME[j] }
+  walk j from 0 to 96 { GW[64 + j] = ADDR[j] }
+  GW.4[160] = np
+  q = 164
+  walk pi2 from 0 to np {
+    walk j from 0 to 64 { GW[q + j] = PI[64 * pi2 + j] }
+    GW[q + 64] = 0
+    walk j from 0 to 96 { GW[q + 65 + j] = PA[96 * pi2 + j] }
+    q += 161
+  }
+  GW.4[q] = nhold
+  q += 4
+  walk ni from 0 to nhold { GW.8[q + 8 * ni] = NL[ni] }
+  q += 8 * nhold
+  pass GW q to link
+  wire = q
+  hear TI 64 from link
+  hear TA 96 from link
+  hear T4 4 from link
+  tk = T4.4[0]
+  when tk > 1024 { say "  a greeting with too many peers: meeting stopped\n"  end 1 }
+  hear TP 161 * tk from link
+  hear T4 4 from link
+  tn = T4.4[0]
+  when tn > 4096 { say "  a greeting with too many sources: meeting stopped\n"  end 1 }
+  hear TN 8 * tn from link
+  make THEIRS tn + 1
+  walk j from 0 to tn { THEIRS[j] = TN.8[8 * j] }
+  ; 3. each proves it holds the key behind the id it claims
+  make TPK 32
+  okid = 1
+  walk j from 0 to 32 {
+    hc = TI[2 * j]
+    do hexdigit
+    hi4 = hv
+    hc = TI[2 * j + 1]
+    do hexdigit
+    when hi4 == 16 or hv == 16 { okid = 0 }
+    TPK[j] = (hi4 << 4) | hv
+  }
+  make MM 160
+  mn = 160
+  walk j from 0 to 32 { MM[j] = CH2[j] }
+  walk j from 0 to 64 { MM[32 + j] = ME[j]  MM[96 + j] = TI[j] }
+  do ed_sign
+  make GW 64
+  walk j from 0 to 64 { GW[j] = BY[64 + j] }
+  pass GW 64 to link
+  hear TSG 64 from link
+  make MYPK 32
+  walk j from 0 to 32 { MYPK[j] = BY[32 + j]  BY[32 + j] = TPK[j] }
+  walk j from 0 to 64 { BY[64 + j] = TSG[j] }
+  walk j from 0 to 32 { MM[j] = CH1[j] }
+  walk j from 0 to 64 { MM[32 + j] = TI[j]  MM[96 + j] = ME[j] }
+  vok = 0
+  when okid == 1 { do ed_verify }
+  walk j from 0 to 32 { BY[32 + j] = MYPK[j] }
+  when vok == 0 {
+    say "  @"
+    say raw TI 12
+    say " could not prove it holds the key for the id it claims: meeting stopped\n"
+    end 1
+  }
+  ; 4. what both hold: the state every remainder is read against
+  make SL nhold + 1
+  nshared = 0
+  walk ni from 0 to nhold {
+    walk j from 0 to tn { when THEIRS[j] == NL[ni] { SL[nshared] = NL[ni]  nshared += 1  close } }
+  }
+  sdir = 1
+  stexts = 1
+  nsrc = nshared
+  ; both read reading 2 (each said so in its address's last byte): the exchange is read with it; else with reading 1
+  nord = 6
+  fclose = 12
+  ; the highest reading both read: 8 (SPEC-reading8.md), 7 (SPEC-reading7.md), 6 (SPEC-reading6.md), 5 (SPEC-reading5.md), 4 (SPEC-reading4.md), 3 (SPEC-reading3.md), 2 (SPEC-reading2.md), or 1 (SPEC 4: a C node)
+  reading = 1  fshort = 0  ftwo = 0
+  when TA[95] >= 2 { reading = 2  fshort = 3  ftwo = 1 }
+  when TA[95] >= 3 { reading = 3 }
+  when TA[95] >= 4 { reading = 4 }
+  when TA[95] >= 5 { reading = 5 }
+  when TA[95] >= 6 { reading = 6 }
+  when TA[95] >= 7 { reading = 7 }
+  when TA[95] >= 8 { reading = 8 }
+  do open_sources
+  ; 5. each gives what the other lacks; the lower id first
+  first = 0
+  walk j from 0 to 64 {
+    when ME[j] < TI[j] { first = 1  close }
+    close when ME[j] > TI[j]
+  }
+  gave = 0
+  got = 0
+  make GOT tn + 1
+  walk round from 0 to 2 {
+    when (round == 0) == (first == 1) {
+      walk ni from 0 to nhold {
+        held = 0
+        walk j from 0 to tn { when THEIRS[j] == NL[ni] { held = 1  close } }
+        next when held == 1
+        nmw = NL[ni]
+        sfx = 1
+        do source_path
+        take ms from path PW
+        n = #ms
+        growing = 1
+        do start_reading
+        do encode
+        make GW 16
+        GW.8[0] = NL[ni]
+        GW.8[8] = op
+        pass GW 16 to link
+        pass out op to link
+        wire += 16 + op
+        gave += 1
+      }
+      make GW 8
+      pass GW 8 to link
+      wire += 8
+    } else {
+      walk {
+        hear H8 8 from link
+        sid = H8.8[0]
+        close when sid == 0
+        hear H8 8 from link
+        hear bm H8.8[0] from link
+        growing = 1
+        when #bm < 19 or bm[0] != 66 or bm[1] != 77 or bm.8[3] != state or (bm[2] & 63) != 1 + 2 * (reading - 1) {
+          say "  a remainder that does not read against our shared state: refused\n"
+          next
+        }
+        n = bm.8[11]
+        do decode
+        make CS n
+        walk j from 0 to n { CS[j] = ms[j] }
+        do count_text
+        when cname != sid {
+          say "  a source that does not give its name: refused\n"
+          next
+        }
+        nmw = sid
+        sfx = 0
+        do source_path
+        give CO cpos to path PW
+        sfx = 1
+        do source_path
+        give CS n to path PW
+        GOT[got] = sid
+        got += 1
+      }
+    }
+  }
+  ; 6. each leaves knowing everyone the other knew
+  make GW 160
+  walk j from 0 to 64 { GW[j] = TI[j] }
+  walk j from 0 to 96 { GW[64 + j] = TA[j] }
+  do add_peer
+  walk tp from 0 to tk {
+    walk j from 0 to 64 { GW[j] = TP[161 * tp + j] }
+    walk j from 0 to 96 { GW[64 + j] = TP[161 * tp + 65 + j] }
+    do add_peer
+  }
+  do save_peers
+  ; what this node holds now, and its state's name
+  walk gi from 1 to got {
+    gj = gi
+    walk {
+      close when gj == 0
+      close when GOT[gj - 1] <= GOT[gj]
+      tv = GOT[gj]  GOT[gj] = GOT[gj - 1]  GOT[gj - 1] = tv
+      gj -= 1
+    }
+  }
+  make NL2 nhold
+  walk ni from 0 to nhold { NL2[ni] = NL[ni] }
+  make GOT2 got
+  walk gi from 0 to got { GOT2[gi] = GOT[gi] }
+  merge NOW NL2 GOT2
+  after = 1469598103934665603
+  walk ni from 0 to #NOW {
+    nm = NOW[ni]
+    walk j from 0 to 8 { after = (after ^ ((nm >> (8 * j)) & 255)) * 1099511628211 }
+  }
+  say "  met @"
+  say raw TI 12
+  say " (proved): gave ", gave, ", got ", got, " sources; ", wire, " bytes from me on the wire; I now know ", np, " peers; reading ", reading, "\n"
+  say "  state ", hex after 16, " (", #NOW, " sources)\n"
+}
+
+; ---- the node ----
+name SDIR from arg 1
+make SDIR0 #SDIR + 1
+walk j from 0 to #SDIR { SDIR0[j] = SDIR[j] }
+SDIR0[#SDIR] = 0
+make BY 1024
+do ed_init
+do load_store
+do load_key
+do load_peers
+make ADDR 96
+ADDR[95] = 8        ; this node reads readings 8 to 2: told in the address's last byte, which a C node reads as 0
+name ARG from arg 2
+when ARG[0] == 108 {
+  alen = 0
+  when args > 5 {
+    name ARG from arg 5
+    walk j from 0 to #ARG { when j < 95 { ADDR[j] = ARG[j]  alen = j + 1 } }
+  }
+  name ARG from arg 3
+  do decimal
+  port = dv
+  name ARG from arg 4
+  do decimal
+  secs = dv
+  say "node "
+  say raw ME 12
+  when ADDR[0] != 0 { say " (reachable while it chooses, as ", raw ADDR alen, ")\n" } else { say " (listening)\n" }
+  meet link listen port for secs
+  when link == 0xffffffffffffffff { say "  no node arrived\n"  end 0 }
+} else {
+  name ARG from arg 3
+  ip = 0
+  part8 = 0
+  walk j from 0 to #ARG {
+    when ARG[j] == 46 { ip = (ip << 8) | part8  part8 = 0 } else { part8 = part8 * 10 + ARG[j] - 48 }
+  }
+  ip = (ip << 8) | part8
+  name ARG from arg 4
+  do decimal
+  port = dv
+  say "node "
+  say raw ME 12
+  say " (not listening)\n"
+  meet link reach ip port
+  when link == 0xffffffffffffffff { say "  not there now\n"  end 0 }
+}
+do meeting
+part link
