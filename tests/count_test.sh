@@ -1,7 +1,7 @@
 #!/bin/sh
 # count_test.sh STORE C-B: the B count kernel against every source in a store (bytes and names) and against the C
 # kernel on the edges (empty, shorter than each order, every byte value, random bytes).
-# Usage (from bx/): sh tests/count_test.sh ../B-store ../b/b
+# Usage (from the repository): sh tests/count_test.sh STORE C-B
 set -e
 store=$1; cb=$2
 here=$(cd "$(dirname "$0")/.." && pwd)

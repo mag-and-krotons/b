@@ -3,7 +3,7 @@
 # Three meetings: a B node reaches a C node; a C node reaches a B node; a B node reaches a B node. After each, both
 # must be in the same state, hold the union of what they held, every received file must equal the original, and
 # each must know the other as a peer. A fourth: a B node claiming an id it does not hold the key for is refused.
-# Usage (from bx/): sh tests/meet_test.sh ../B-store ../b/b
+# Usage (from the repository): sh tests/meet_test.sh STORE C-B
 set -e
 store=$(cd "$1" && pwd); cb=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 here=$(cd "$(dirname "$0")/.." && pwd)

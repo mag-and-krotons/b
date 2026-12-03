@@ -1,0 +1,102 @@
+#!/bin/sh
+# self.sh: B checked by itself, with nothing but this repository and python3 (only to start B from nothing).
+#   1. B from nothing: bcc.py and bas.py (stage 0) build the compiler and the assembler; those rebuild themselves
+#      twice; the last two builds, and bin/, must be the same bytes.
+#   2. The language: first.b (every act once), names.b (an act's names are its own), names_bad.b (refused).
+#   3. A store made of this repository's own texts: each counted twice, the same bytes and name both times.
+#   4. Every reading, 1 to 8: messages carried and read back exactly, alone, against one source, against several,
+#      a source's own text edited (so following meets and loses its place).
+#   5. Two B nodes meeting on this machine (127.0.0.1), each with its own new key and part of that store: afterwards
+#      the same state, each holding everything both held, every file equal to its original.
+# Usage (from the repository): sh tests/self.sh
+set -e
+here=$(cd "$(dirname "$0")/.." && pwd)
+w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
+fail() { echo "FAILED: $*"; exit 1; }
+
+# ---- 1. B from nothing ----
+mkdir -p "$w/s1" "$w/s2" "$w/s3"
+python3 "$here/bcc.py" "$here/bcc.b" -o "$w/s1/bcc" > /dev/null
+python3 "$here/bcc.py" "$here/bas.b" -o "$w/s1/bas" > /dev/null
+for s in 2 3; do
+  p=$((s - 1))
+  for x in bcc bas; do
+    "$w/s$p/bcc" "$here/$x.b" "$w/$x.s" > /dev/null && "$w/s$p/bas" "$w/$x.s" "$w/s$s/$x" > /dev/null
+  done
+done
+cmp -s "$w/s2/bcc" "$w/s3/bcc" && cmp -s "$w/s2/bas" "$w/s3/bas" || fail "B does not rebuild itself to the same bytes"
+cmp -s "$w/s3/bcc" "$here/bin/bcc" && cmp -s "$w/s3/bas" "$here/bin/bas" || fail "bin/ is not what B builds from nothing"
+echo "from nothing: stage 0 builds B, B rebuilds itself to the same bytes, and they are bin/"
+
+# ---- 2. the language ----
+sh "$here/build.sh" "$here/tests/first.b" "$w/first"
+(cd "$here/tests" && { "$w/first" first.in "$w/o"; echo "exit $?"; } > "$w/got") || true
+cmp -s "$w/o" "$here/tests/first.in" || fail "first.b: give/take round trip differs"
+diff "$here/tests/first.expected" "$w/got" > /dev/null || fail "first.b: not what it must give"
+sh "$here/build.sh" "$here/tests/names.b" "$w/names"
+"$w/names" > "$w/names.out"
+diff "$here/tests/names.expected" "$w/names.out" > /dev/null || fail "names.b"
+if "$here/bin/bcc" "$here/tests/names_bad.b" "$w/nb.s" > /dev/null 2>&1; then fail "names_bad.b: a late share was not refused"; fi
+echo "the language: every act once as it must be; an act's names are its own; a late share refused"
+
+# ---- 3. a store of this repository's own texts ----
+for p in count send receive ssend sreceive send2 receive2 send3 receive3 send4 receive4 send5 receive5 send6 receive6 \
+         send7 receive7 send8 receive8 meet; do
+  sh "$here/build.sh" "$here/$p.b" "$w/$p"
+done
+mkdir -p "$w/store"
+n=0
+for t in "$here"/*.b "$here"/cc/*.b "$here"/*.md "$here"/bench/*.md; do
+  a=$("$w/count" "$t" "$w/a.cnt"); b=$("$w/count" "$t" "$w/b.cnt")
+  [ "$a" = "$b" ] && cmp -s "$w/a.cnt" "$w/b.cnt" || fail "counting $t twice differs"
+  [ -f "$w/store/$a.cnt" ] && continue
+  cp "$w/a.cnt" "$w/store/$a.cnt"; cp "$t" "$w/store/$a.txt"; n=$((n + 1))
+done
+names=$(cd "$w/store" && ls *.cnt | sed 's/\.cnt$//')
+echo "a store of this repository's texts: $n sources, each counted twice to the same bytes and name"
+
+# ---- 4. every reading ----
+ok=0
+srcs() { for nm in $(echo "$names" | sed -n "$1"); do printf '%s ' "$w/store/$nm.cnt" "$w/store/$nm.txt"; done; }
+: > "$w/empty"; "$w/count" "$w/empty" "$w/empty.cnt" > /dev/null
+first=$(echo "$names" | head -1); last=$(echo "$names" | tail -1)
+awk 'NR % 40 == 7 { print "-- changed --"; next } { print }' "$w/store/$first.txt" > "$w/edited"
+head -c 20000 /dev/urandom > "$w/rnd"
+for m in "$w/store/$last.txt" "$w/edited" "$w/rnd" "$w/empty"; do
+  for held in "$w/empty.cnt $w/empty" "$(srcs 1p)" "$(srcs 1,10p)"; do
+    # reading 1: send / receive (one state), ssend / sreceive (several, following)
+    one=$(echo "$held" | cut -d' ' -f1)
+    "$w/send" "$one" "$m" "$w/o.bm" > /dev/null; "$w/receive" "$one" "$w/o.bm" "$w/o.out" > /dev/null
+    cmp -s "$w/o.out" "$m" || fail "reading 1 (send) did not read back $m"
+    ok=$((ok + 1))
+    "$w/ssend" "$m" "$w/o.bm" $held > /dev/null; "$w/sreceive" "$w/o.bm" "$w/o.out" $held > /dev/null
+    cmp -s "$w/o.out" "$m" || fail "reading 1 (ssend) did not read back $m"
+    ok=$((ok + 1))
+    for r in 2 3 4 5 6 7 8; do
+      "$w/send$r" "$m" "$w/o.bm" $held > /dev/null; "$w/receive$r" "$w/o.bm" "$w/o.out" $held > /dev/null
+      cmp -s "$w/o.out" "$m" || fail "reading $r did not read back $m"
+      ok=$((ok + 1))
+    done
+  done
+done
+echo "every reading, 1 to 8: $ok messages carried and read back exactly"
+
+# ---- 5. two B nodes meeting ----
+half=$((n / 2)); more=$((half + 3))
+mkdir -p "$w/n1" "$w/n2"
+for nm in $(echo "$names" | sed -n "1,${more}p"); do cp "$w/store/$nm.cnt" "$w/store/$nm.txt" "$w/n1/"; done
+for nm in $(echo "$names" | sed -n "${half},\$p"); do cp "$w/store/$nm.cnt" "$w/store/$nm.txt" "$w/n2/"; done
+port=$((20000 + $$ % 20000))
+( "$w/meet" "$w/n1" listen $port 10 > "$w/l.log" 2>&1 ) &
+python3 -c 'import time; time.sleep(0.5)'
+"$w/meet" "$w/n2" reach 127.0.0.1 $port > "$w/r.log" 2>&1 || true
+wait
+sa=$(grep -o 'state [0-9a-f]\{16\}' "$w/l.log" | tail -1); sb=$(grep -o 'state [0-9a-f]\{16\}' "$w/r.log" | tail -1)
+[ -n "$sa" ] && [ "$sa" = "$sb" ] || { cat "$w/l.log" "$w/r.log"; fail "the two nodes did not reach one state ($sa, $sb)"; }
+for d in "$w/n1" "$w/n2"; do
+  [ "$(ls "$d"/*.cnt | wc -l)" = "$n" ] || fail "$d does not hold every source"
+  for f in "$d"/*.cnt; do nm=$(basename "$f" .cnt)
+    cmp -s "$f" "$w/store/$nm.cnt" && cmp -s "$d/$nm.txt" "$w/store/$nm.txt" || fail "$d/$nm differs from the original"
+  done
+done
+echo "two B nodes met: one ${sa}, each holding all $n sources, every file its original"

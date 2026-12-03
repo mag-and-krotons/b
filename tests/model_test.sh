@@ -4,7 +4,7 @@
 # Cases: every source in the store as a message against the next source's state (growing), the same with the state
 # still, and edges (empty message, one byte, a byte repeated, random bytes, the message against its own counts,
 # against an empty state).
-# Usage (from bx/): sh tests/model_test.sh ../B-store ../b/b
+# Usage (from the repository): sh tests/model_test.sh STORE C-B
 set -e
 store=$1; cb=$2
 here=$(cd "$(dirname "$0")/.." && pwd)

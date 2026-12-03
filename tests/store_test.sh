@@ -3,7 +3,7 @@
 # against `b store send` / `b store receive`, both ways. Stores of 1, 3, 10 sources and every source of STORE;
 # messages: a source outside the store, a source's own text, the same edited (so following meets and loses its
 # place), and two sources joined.
-# Usage (from bx/): sh tests/store_test.sh ../B-store ../b/b
+# Usage (from the repository): sh tests/store_test.sh STORE C-B
 set -e
 store=$1; cb=$2
 here=$(cd "$(dirname "$0")/.." && pwd)

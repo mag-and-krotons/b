@@ -19,8 +19,8 @@ Four layers, each built on the one before, with no C compiler, assembler, linker
     ./sreceive out.bm message A.cnt A.txt ...            #   (as b store send / b store receive)
     ./bmeet STORE listen PORT SECONDS [HOST:PORT]   # a node: wait for one other to arrive
     ./bmeet STORE reach A.B.C.D PORT                #   or reach one
-    sh tests/run.sh STORE C_B                       # the language, kernel, model and node, against a store and the
-                                                    #   C kernel's b (BeTeR-Kernel, b/)
+    sh tests/run.sh                                 # B by itself: from nothing, the language, every reading, two nodes
+    sh tests/run.sh STORE C_B                       # and against a store and the C kernel's b (BeTeR-Kernel, b/)
 
 B builds B: `bin/bcc` and `bin/bas` are `bcc.b` and `bas.b`, built by themselves. `bcc.py` and `bas.py` built them
 once and are kept to start that again from nothing (stage 0): `build.sh` uses them only if `bin/` is missing. Since
