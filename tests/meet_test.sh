@@ -33,7 +33,7 @@ port=7810
 meet() {      # listener-kind listener-dir reacher-kind reacher-dir
   port=$((port+1))
   if [ "$1" = C ]; then ( "$cb" meet "$2" --listen $port --for 10 > "$work/l.log" 2>&1 ) &
-  else ( "$work/bmeet" "$2" listen $port 10 127.0.0.1:$port > "$work/l.log" 2>&1 ) & fi
+  else ( "$work/bmeet" "$2" listen $port 3 127.0.0.1:$port > "$work/l.log" 2>&1 ) & fi
   python3 -c 'import time; time.sleep(0.5)'
   if [ "$3" = C ]; then "$cb" meet "$4" --reach 127.0.0.1:$port > "$work/r.log" 2>&1 || true
   else "$work/bmeet" "$4" reach 127.0.0.1 $port > "$work/r.log" 2>&1 || true; fi
@@ -46,7 +46,7 @@ fill "$work/b3" 1,30p; fill "$work/b4" 25,68p; meet B "$work/b3" B "$work/b4"; c
 # an impostor: a C node claiming the id of the B node it meets cannot sign for it
 fill "$work/b5" 1,3p; fill "$work/c5" 2,5p
 "$work/bmeet" "$work/b5" listen 1 0 > /dev/null 2>&1 || true            # makes b5's key
-port=$((port+1)); ( "$work/bmeet" "$work/b5" listen $port 10 > "$work/l.log" 2>&1 ) &
+port=$((port+1)); ( "$work/bmeet" "$work/b5" listen $port 3 > "$work/l.log" 2>&1 ) &
 python3 -c 'import time; time.sleep(0.5)'
 B_CLAIM=$(head -c 64 "$work/b5/node.id") "$cb" meet "$work/c5" --reach 127.0.0.1:$port > /dev/null 2>&1 || true
 wait

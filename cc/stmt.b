@@ -687,7 +687,7 @@ act s_reach {
 
 act s_listen {
   shares el ex_e f1 fl kk lhint rn sa_ip sa_port sn0 sname sr tv60
-  local s none done shut
+  local s none done shut opn ready
   s = sn0
   ex_e = N3[s]  do ex
   text Z "SET r1 1000"  do e_line  text Z "MUL r0 r1"  do e_line  text Z "STORE8 - - 1 V__ms r0"  do e_line
@@ -697,6 +697,16 @@ act s_listen {
   lhint = 0  do label  none = el
   lhint = 0  do label  done = el
   lhint = 0  do label  shut = el
+  lhint = 0  do label  opn = el
+  lhint = 0  do label  ready = el
+  ; the listening stream stays open (arrivals wait in it) and is used again by the next listen at the same address;
+  ; another address closes it first
+  text Z "LOAD8 r0 - - 1 V__lfd"  do e_line  text Z "CMPI r0 0"  do e_line  text Z "JE"  el = opn  do e_jmp
+  text Z "LOAD8 r0 - - 1 V__lsa"  do e_line  text Z "LOAD8 r1 - - 1 V__sa"  do e_line
+  text Z "CMP r0 r1"  do e_line  text Z "JE"  el = ready  do e_jmp
+  text Z "LOAD8 r7 - - 1 V__lfd"  do e_line  text Z "SET r0 3"  do e_line  text Z "SYS"  do e_line
+  text Z "SET r0 0"  do e_line  text Z "STORE8 - - 1 V__lfd r0"  do e_line
+  el = opn  do e_def
   text Z "SET r7 2"  do e_line  text Z "SET r6 1"  do e_line  text Z "SET r2 0"  do e_line  text Z "SET r0 41"  do e_line  text Z "SYS"  do e_line
   text Z "CMPI r0 0"  do e_line  text Z "JL"  el = none  do e_jmp
   text Z "STORE8 - - 1 V__lfd r0"  do e_line
@@ -706,17 +716,19 @@ act s_listen {
   text Z "SET r0 49"  do e_line  text Z "SYS"  do e_line  text Z "CMPI r0 0"  do e_line  text Z "JNE"  el = shut  do e_jmp
   text Z "LOAD8 r7 - - 1 V__lfd"  do e_line  text Z "SET r6 16"  do e_line  text Z "SET r0 50"  do e_line  text Z "SYS"  do e_line
   text Z "CMPI r0 0"  do e_line  text Z "JNE"  el = shut  do e_jmp
+  text Z "LOAD8 r0 - - 1 V__sa"  do e_line  text Z "STORE8 - - 1 V__lsa r0"  do e_line
+  el = ready  do e_def
   text Z "LOAD8 r0 - - 1 V__lfd"  do e_line  text Z "STORE4 - - 1 V__pfd r0"  do e_line
   text Z "SET r0 1"  do e_line  text Z "STORE4 - - 1 V__pfd+4 r0"  do e_line
   text Z "SET r7 V__pfd"  do e_line  text Z "SET r6 1"  do e_line  text Z "LOAD8 r2 - - 1 V__ms"  do e_line
-  text Z "SET r0 7"  do e_line  text Z "SYS"  do e_line  text Z "CMPI r0 0"  do e_line  text Z "JLE"  el = shut  do e_jmp
+  text Z "SET r0 7"  do e_line  text Z "SYS"  do e_line  text Z "CMPI r0 0"  do e_line  text Z "JLE"  el = none  do e_jmp
   text Z "LOAD8 r7 - - 1 V__lfd"  do e_line  text Z "SET r6 0"  do e_line  text Z "SET r2 0"  do e_line
-  text Z "SET r0 43"  do e_line  text Z "SYS"  do e_line  text Z "CMPI r0 0"  do e_line  text Z "JL"  el = shut  do e_jmp
+  text Z "SET r0 43"  do e_line  text Z "SYS"  do e_line  text Z "CMPI r0 0"  do e_line  text Z "JL"  el = none  do e_jmp
   text Z "STORE8 - - 1 V__fd r0"  do e_line
-  text Z "LOAD8 r7 - - 1 V__lfd"  do e_line  text Z "SET r0 3"  do e_line  text Z "SYS"  do e_line
   tv60 = 1  do timeouts
   text Z "LOAD8 r0 - - 1 V__fd"  do e_line  text Z "JMP"  el = done  do e_jmp
   el = shut  do e_def  text Z "LOAD8 r7 - - 1 V__lfd"  do e_line  text Z "SET r0 3"  do e_line  text Z "SYS"  do e_line
+  text Z "SET r0 0"  do e_line  text Z "STORE8 - - 1 V__lfd r0"  do e_line
   el = none  do e_def  text Z "SET r0 18446744073709551615"  do e_line
   el = done  do e_def  text Z "STORE8 - - 1 V__base r0"  do e_line
   do restore
@@ -949,7 +961,7 @@ act gen {
   when used_hex == 1 { text Z "_hex:\nSET r6 V__buf\nADDI r6 32\nCOPY r7 r2\n_hex_more:\nSUBI r6 1\nCOPY r1 r0\nANDI r1 15\nLOAD1 r1 - r1 1 V__hexd\nSTORE1 r6 - 1 0 r1\nSHRI r0 4\nSUBI r7 1\nJNE _hex_more\nSET r2 V__buf\nADDI r2 32\nSUB r2 r6\nJMP _put"  do e_line }
   when used_num == 1 { text Z "_num:\nSET r6 V__buf\nADDI r6 32\nSET r1 10\n_num_more:\nSUBI r6 1\nSET r2 0\nDIVREM r1\nADDI r2 48\nSTORE1 r6 - 1 0 r2\nCMPI r0 0\nJNE _num_more\nSET r2 V__buf\nADDI r2 32\nSUB r2 r6\nJMP _put"  do e_line }
   when used_put == 1 { text Z "_put:\n_put_more:\nCMPI r2 0\nJE _put_done\nSET r0 1\nSET r7 1\nSYS\nCMPI r0 0\nJLE _put_fail\nADD r6 r0\nSUB r2 r0\nJMP _put_more\n_put_done:\nRET\n_put_fail:\nSET r7 1\nSET r0 231\nSYS"  do e_line }
-  text Z "SPACE V__sp 8\nSPACE V__fd 8\nSPACE V__n 8\nSPACE V__base 8\nSPACE V__st 144\nSPACE V__sa 16\nSPACE V__lfd 8\nSPACE V__ms 8\nSPACE V__pfd 8"  do e_line
+  text Z "SPACE V__sp 8\nSPACE V__fd 8\nSPACE V__n 8\nSPACE V__base 8\nSPACE V__st 144\nSPACE V__sa 16\nSPACE V__lfd 8\nSPACE V__lsa 8\nSPACE V__ms 8\nSPACE V__pfd 8"  do e_line
   text Z "TEXT V__one \"\\x01\\x00\\x00\\x00\""  do e_line
   text Z "TEXT V__tv5 \"\\x05\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\""  do e_line
   text Z "TEXT V__tv60 \"\\x3c\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\""  do e_line

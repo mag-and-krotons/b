@@ -1,5 +1,7 @@
 ; meet: a node, in B. Two nodes meet as SPEC section 7 says, whatever each is written in (B or C):
-;   bmeet STORE listen PORT SECONDS [ADDRESS]    wait up to SECONDS for a node to arrive at PORT (every interface);
+;   bmeet STORE listen PORT SECONDS [ADDRESS]    meet every node that arrives at PORT (every interface), listening
+;                                                again after each, until a meeting changes nothing or SECONDS pass
+;                                                with no one arriving;
 ;                                                ADDRESS (host:port): where others may reach this node, told to peers
 ;   bmeet STORE reach A.B.C.D PORT               reach the node at that IPv4 address and port
 ; Each says who it is, where it can be reached, whom it knows and what it holds; each proves it holds the key behind
@@ -280,7 +282,7 @@ act save_peers {
 ; ---- the meeting ----
 act meeting {
   shares cname cpos fclose fshort ftwo growing hc hv link mn n nhold nmw nord np nsrc op reading sdir sfx state stexts
-  shares vok
+  shares gave got vok
   ; 1. a challenge each way
   random CH1 32
   pass CH1 32 to link
@@ -504,8 +506,22 @@ when ARG[0] == 108 {
   say "node "
   say raw ME 12
   when ADDR[0] != 0 { say " (reachable while it chooses, as ", raw ADDR alen, ")\n" } else { say " (listening)\n" }
-  meet link listen port for secs
-  when link == 0xffffffffffffffff { say "  no node arrived\n"  end 0 }
+  ; it meets whoever arrives, and listens again, until a meeting changes nothing (both held the same: what it knows
+  ; has closed) or SECONDS pass with no one arriving
+  met = 0
+  walk {
+    meet link listen port for secs
+    when link == 0xffffffffffffffff {
+      when met == 0 { say "  no node arrived\n" } else { say "  no other node arrived: stops listening\n" }
+      close
+    }
+    do meeting
+    part link
+    met += 1
+    when gave == 0 and got == 0 { say "  the meeting changed nothing: stops listening\n"  close }
+    do load_store
+  }
+  end 0
 } else {
   name ARG from arg 3
   ip = 0

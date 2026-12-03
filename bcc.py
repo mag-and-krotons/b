@@ -30,7 +30,8 @@ A program is a sequence of acts on positions in wholes. Nothing else is defined.
     random W N                    N bytes of the system's randomness
     merge D A B                   D: every value of A and of B (each ascending), ascending, each once
     meet X reach IP PORT          X: a byte stream to IPv4 IP (as one number) and PORT, or 2^64 - 1 if not there now
-    meet X listen PORT for S      X: the first stream to arrive at PORT within S seconds, or 2^64 - 1
+    meet X listen PORT for S      X: the next stream to arrive at PORT within S seconds, or 2^64 - 1; the listening
+                                  stays open, so those arriving meanwhile wait, and the next listen at PORT takes them
     pass W N to X   hear W N from X   part X      bytes onto, bytes from (W: exactly N), the stream's end
     E >>> E                       shift right keeping the sign (the value read as signed)
     end E                         stop, with E as the exit status
@@ -1110,12 +1111,18 @@ class Gen:
         self.restore()
         self.emit("LOAD8", "r0", "-", "-", 1, "V__base"); self.store(x, 0)
 
-    def s_listen(self, s):                 # X: the first byte stream to arrive at port within the time, or 2^64 - 1
-        _, x, port, secs, line = s
+    def s_listen(self, s):                 # X: the next byte stream to arrive at port within the time, or 2^64 - 1. The
+        _, x, port, secs, line = s           # listening stream stays open (arrivals wait in it) and is used again by the
         self.ex(secs); self.emit("SET", "r1", 1000); self.emit("MUL", "r0", "r1"); self.emit("STORE8", "-", "-", 1, "V__ms", "r0")
-        self.sockaddr(("num", 0), port)
+        self.sockaddr(("num", 0), port)      # next listen at the same address; another address closes it first
         self.save()
-        none, done, shut = self.label(), self.label(), self.label()
+        none, done, shut, opn, ready = self.label(), self.label(), self.label(), self.label(), self.label()
+        self.emit("LOAD8", "r0", "-", "-", 1, "V__lfd"); self.emit("CMPI", "r0", 0); self.emit("JE", opn)
+        self.emit("LOAD8", "r0", "-", "-", 1, "V__lsa"); self.emit("LOAD8", "r1", "-", "-", 1, "V__sa")
+        self.emit("CMP", "r0", "r1"); self.emit("JE", ready)
+        self.emit("LOAD8", "r7", "-", "-", 1, "V__lfd"); self.emit("SET", "r0", 3); self.emit("SYS")
+        self.emit("SET", "r0", 0); self.emit("STORE8", "-", "-", 1, "V__lfd", "r0")
+        self.emit(opn + ":")
         self.emit("SET", "r7", 2); self.emit("SET", "r6", 1); self.emit("SET", "r2", 0); self.emit("SET", "r0", 41); self.emit("SYS")
         self.emit("CMPI", "r0", 0); self.emit("JL", none)
         self.emit("STORE8", "-", "-", 1, "V__lfd", "r0")
@@ -1125,17 +1132,19 @@ class Gen:
         self.emit("SET", "r0", 49); self.emit("SYS"); self.emit("CMPI", "r0", 0); self.emit("JNE", shut)
         self.emit("LOAD8", "r7", "-", "-", 1, "V__lfd"); self.emit("SET", "r6", 16); self.emit("SET", "r0", 50); self.emit("SYS")
         self.emit("CMPI", "r0", 0); self.emit("JNE", shut)
+        self.emit("LOAD8", "r0", "-", "-", 1, "V__sa"); self.emit("STORE8", "-", "-", 1, "V__lsa", "r0")
+        self.emit(ready + ":")
         self.emit("LOAD8", "r0", "-", "-", 1, "V__lfd"); self.emit("STORE4", "-", "-", 1, "V__pfd", "r0")
         self.emit("SET", "r0", 1); self.emit("STORE4", "-", "-", 1, "V__pfd+4", "r0")
         self.emit("SET", "r7", "V__pfd"); self.emit("SET", "r6", 1); self.emit("LOAD8", "r2", "-", "-", 1, "V__ms")
-        self.emit("SET", "r0", 7); self.emit("SYS"); self.emit("CMPI", "r0", 0); self.emit("JLE", shut)
+        self.emit("SET", "r0", 7); self.emit("SYS"); self.emit("CMPI", "r0", 0); self.emit("JLE", none)
         self.emit("LOAD8", "r7", "-", "-", 1, "V__lfd"); self.emit("SET", "r6", 0); self.emit("SET", "r2", 0)
-        self.emit("SET", "r0", 43); self.emit("SYS"); self.emit("CMPI", "r0", 0); self.emit("JL", shut)
+        self.emit("SET", "r0", 43); self.emit("SYS"); self.emit("CMPI", "r0", 0); self.emit("JL", none)
         self.emit("STORE8", "-", "-", 1, "V__fd", "r0")
-        self.emit("LOAD8", "r7", "-", "-", 1, "V__lfd"); self.emit("SET", "r0", 3); self.emit("SYS")
         self.timeouts("V__tv60")
         self.emit("LOAD8", "r0", "-", "-", 1, "V__fd"); self.emit("JMP", done)
         self.emit(shut + ":"); self.emit("LOAD8", "r7", "-", "-", 1, "V__lfd"); self.emit("SET", "r0", 3); self.emit("SYS")
+        self.emit("SET", "r0", 0); self.emit("STORE8", "-", "-", 1, "V__lfd", "r0")
         self.emit(none + ":"); self.emit("SET", "r0", 2**64 - 1)
         self.emit(done + ":"); self.emit("STORE8", "-", "-", 1, "V__base", "r0")
         self.restore()
@@ -1294,7 +1303,7 @@ SYS""",
         for r in sorted(self.used):
             self.out.append(self.RUNTIME[r])
         data = ["SPACE V__sp 8", "SPACE V__fd 8", "SPACE V__n 8", "SPACE V__base 8", "SPACE V__st 144",
-                "SPACE V__sa 16", "SPACE V__lfd 8", "SPACE V__ms 8", "SPACE V__pfd 8",
+                "SPACE V__sa 16", "SPACE V__lfd 8", "SPACE V__lsa 8", "SPACE V__ms 8", "SPACE V__pfd 8",
                 'TEXT V__one "\\x01\\x00\\x00\\x00"', 'TEXT V__tv5 "\\x05\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00"',
                 'TEXT V__tv60 "\\x3c\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00"',
                 "SPACE V__buf 32", 'TEXT V__hexd "0123456789abcdef"']

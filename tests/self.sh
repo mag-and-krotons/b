@@ -9,6 +9,8 @@
 #   5. Two B nodes meeting on this machine (127.0.0.1), each with its own new key and part of that store, one also
 #      holding a source under a name its counts do not give: that one skipped and never given; afterwards the same
 #      state, each holding everything both held, every file equal to its original.
+#   6. One B node listening while three arrive in turn: it meets each, listens again after each, and stops when a
+#      meeting changes nothing; every store then holds everything.
 # Usage (from the repository): sh tests/self.sh
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -90,7 +92,7 @@ for nm in $(echo "$names" | sed -n "${half},\$p"); do cp "$w/store/$nm.cnt" "$w/
 bad=0123456789abcdef
 cp "$w/store/$first.cnt" "$w/n1/$bad.cnt"; cp "$w/store/$first.txt" "$w/n1/$bad.txt"
 port=$((20000 + $$ % 20000))
-( "$w/meet" "$w/n1" listen $port 10 > "$w/l.log" 2>&1 ) &
+( "$w/meet" "$w/n1" listen $port 3 > "$w/l.log" 2>&1 ) &
 python3 -c 'import time; time.sleep(0.5)'
 "$w/meet" "$w/n2" reach 127.0.0.1 $port > "$w/r.log" 2>&1 || true
 wait
@@ -106,3 +108,19 @@ for d in "$w/n1" "$w/n2"; do
   done
 done
 echo "two B nodes met: one ${sa}, each holding all $n sources, every file its original; a source under another name skipped"
+
+# ---- 6. one node listening, several arriving ----
+third=$((n / 3)); two=$((2 * third))
+mkdir -p "$w/m1" "$w/m2" "$w/m3"
+for nm in $(echo "$names" | sed -n "1,${third}p"); do cp "$w/store/$nm.cnt" "$w/store/$nm.txt" "$w/m1/"; done
+for nm in $(echo "$names" | sed -n "${third},${two}p"); do cp "$w/store/$nm.cnt" "$w/store/$nm.txt" "$w/m2/"; done
+for nm in $(echo "$names" | sed -n "${two},\$p"); do cp "$w/store/$nm.cnt" "$w/store/$nm.txt" "$w/m3/"; done
+port=$((port + 1))
+( "$w/meet" "$w/m1" listen $port 3 > "$w/l.log" 2>&1 ) &
+python3 -c 'import time; time.sleep(0.5)'
+for d in m2 m3 m2 m3; do "$w/meet" "$w/$d" reach 127.0.0.1 $port > /dev/null 2>&1 || true; done
+wait
+[ "$(grep -c 'met @' "$w/l.log")" = 4 ] || { cat "$w/l.log"; fail "the listener did not meet all four arrivals"; }
+grep -q 'the meeting changed nothing: stops listening' "$w/l.log" || fail "the listener did not stop when nothing changed"
+for d in m1 m2 m3; do [ "$(ls "$w/$d"/*.cnt | wc -l)" = "$n" ] || fail "$d does not hold every source"; done
+echo "one node listening met four arrivals in turn, stopped when a meeting changed nothing; every store holds all $n"
