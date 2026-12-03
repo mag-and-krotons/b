@@ -11,6 +11,9 @@
 #      state, each holding everything both held, every file equal to its original.
 #   6. One B node listening while three arrive in turn: it meets each, listens again after each, and stops when a
 #      meeting changes nothing; every store then holds everything.
+#   7. Three B nodes closing through whom they know: X meets Y and then Z (learning where each can be reached); then,
+#      Y and Z listening, X meets everyone it knows, round after round, until a round changes nothing; all three
+#      then hold everything.
 # Usage (from the repository): sh tests/self.sh
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -124,3 +127,25 @@ wait
 grep -q 'the meeting changed nothing: stops listening' "$w/l.log" || fail "the listener did not stop when nothing changed"
 for d in m1 m2 m3; do [ "$(ls "$w/$d"/*.cnt | wc -l)" = "$n" ] || fail "$d does not hold every source"; done
 echo "one node listening met four arrivals in turn, stopped when a meeting changed nothing; every store holds all $n"
+
+# ---- 7. three nodes closing through whom they know ----
+mkdir -p "$w/kx" "$w/ky" "$w/kz"
+for nm in $(echo "$names" | sed -n "1,${third}p"); do cp "$w/store/$nm.cnt" "$w/store/$nm.txt" "$w/ky/"; done
+for nm in $(echo "$names" | sed -n "${third},${two}p"); do cp "$w/store/$nm.cnt" "$w/store/$nm.txt" "$w/kx/"; done
+for nm in $(echo "$names" | sed -n "${two},\$p"); do cp "$w/store/$nm.cnt" "$w/store/$nm.txt" "$w/kz/"; done
+py=$((port + 1)); pz=$((port + 2))
+for pair in "ky $py" "kz $pz"; do
+  set -- $pair
+  ( "$w/meet" "$w/$1" listen $2 2 127.0.0.1:$2 > /dev/null 2>&1 ) &
+  python3 -c 'import time; time.sleep(0.5)'
+  "$w/meet" "$w/kx" reach 127.0.0.1 $2 > /dev/null 2>&1 || true
+  wait
+done
+( "$w/meet" "$w/ky" listen $py 4 127.0.0.1:$py > /dev/null 2>&1 ) &
+( "$w/meet" "$w/kz" listen $pz 4 127.0.0.1:$pz > /dev/null 2>&1 ) &
+python3 -c 'import time; time.sleep(0.5)'
+"$w/meet" "$w/kx" known > "$w/k.log" 2>&1 || true
+wait
+grep -q 'a round changed nothing: what it knows has closed' "$w/k.log" || { cat "$w/k.log"; fail "meeting those it knows did not close"; }
+for d in kx ky kz; do [ "$(ls "$w/$d"/*.cnt | wc -l)" = "$n" ] || fail "$d does not hold every source"; done
+echo "three nodes closed through whom they know: $(grep -o '([0-9]* rounds)' "$w/k.log"), every store holds all $n"

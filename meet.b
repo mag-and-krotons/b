@@ -4,6 +4,8 @@
 ;                                                with no one arriving;
 ;                                                ADDRESS (host:port): where others may reach this node, told to peers
 ;   bmeet STORE reach A.B.C.D PORT               reach the node at that IPv4 address and port
+;   bmeet STORE known                            meet every peer it knows, in turn, where each said it can be reached,
+;                                                and again while a round changed anything
 ; Each says who it is, where it can be reached, whom it knows and what it holds; each proves it holds the key behind
 ; its id; then each gives what the other lacks, read against what both hold (the remainder only), the lower id first;
 ; each leaves knowing everyone the other knew. A source is accepted only if its own counts give its name.
@@ -521,6 +523,54 @@ when ARG[0] == 108 {
     when gave == 0 and got == 0 { say "  the meeting changed nothing: stops listening\n"  close }
     do load_store
   }
+  end 0
+} else when ARG[0] == 107 {
+  ; it meets every peer it knows, in turn, where each said it can be reached; and again while a round changed anything:
+  ; what the nodes know closes through who has met whom, with no search
+  say "node "
+  say raw ME 12
+  say " (meeting those it knows)\n"
+  rounds = 0
+  walk {
+    changed = 0
+    pk = 0
+    walk {
+      close when pk >= np
+      ; the peer's address, A.B.C.D:PORT
+      ip = 0
+      part8 = 0
+      port = 0
+      dots = 0
+      inport = 0
+      okad = 1
+      j = 0
+      walk {
+        close when j >= 95
+        c = PA[96 * pk + j]
+        close when c == 0
+        when c == 58 { inport = 1 }
+        else when c == 46 and inport == 0 { ip = (ip << 8) | part8  part8 = 0  dots += 1 }
+        else when c >= 48 and c <= 57 { when inport == 1 { port = port * 10 + c - 48 } else { part8 = part8 * 10 + c - 48 } }
+        else { okad = 0 }
+        j += 1
+      }
+      ip = (ip << 8) | part8
+      walk q from 0 to 12 { FNM[q] = PI[64 * pk + q] }
+      when okad == 1 and dots == 3 and inport == 1 and port > 0 {
+        meet link reach ip port
+        when link == 0xffffffffffffffff { say "  @", raw FNM 12, " not there now\n" } else {
+          do meeting
+          part link
+          when gave > 0 or got > 0 { changed = 1 }
+          do load_store
+        }
+      }
+      pk += 1
+    }
+    rounds += 1
+    close when changed == 0
+  }
+  say "  a round changed nothing: what it knows has closed (", rounds, " rounds)\n"
   end 0
 } else {
   name ARG from arg 3

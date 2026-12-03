@@ -19,6 +19,7 @@ Four layers, each built on the one before, with no C compiler, assembler, linker
     ./sreceive out.bm message A.cnt A.txt ...            #   (as b store send / b store receive)
     ./bmeet STORE listen PORT SECONDS [HOST:PORT]   # a node: wait for one other to arrive
     ./bmeet STORE reach A.B.C.D PORT                #   or reach one
+    ./bmeet STORE known                             #   or meet everyone it knows, until a round changes nothing
     sh tests/run.sh                                 # B by itself: from nothing, the language, every reading, two nodes
     sh tests/run.sh STORE C_B                       # and against a store and the C kernel's b (BeTeR-Kernel, b/)
 
