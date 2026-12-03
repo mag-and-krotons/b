@@ -80,7 +80,8 @@ What phase L taught: the first migration was wrong in one place, and the tests c
 before a `do` and read after it as the caller's own; but the act it does may write it (a result handed back that way):
 `take_temp` set `u11 = 0`, did `uses_r11`, and read `u11`. Both got their own `u11`, the result never arrived, and the
 assembler built that way crashed. The rule now forgets, after `do X`, every name X or any act it does may write; with
-that, nothing was lost. Some acts share more than they need (the rule is careful); each can be narrowed by hand.
+that, nothing was lost. Some acts seemed to share more than they need; measured since (`tools/narrow.py`, which follows
+each written value through the acts that do it), 6 names of 1,551 were not needed.
 
 What phase 3 says: the reader's time was the rounding at every order for every symbol, not the model. The same model,
 computed as what it is (a weighted sum), costs a third less; and the bits did not move.
@@ -107,8 +108,8 @@ than xz to pack, and its receiver does the same work as its sender). What would 
   entry of every view, which only a new reading would change;
 - **code and mixed text carried alone** (phases 5 and 6, done: reading 5 is smaller than xz -9e on every text carried
   alone, the corpus's and six outside it);
-- **the shares the migration made** (some acts share more than they need): narrowed by hand, act by act, with the
-  suite after each.
+- **the shares the migration made** (done, `tools/narrow.py`): of 1,551 names shared by 235 acts, 6 could be the act's
+  own; the rest carry what acts take and give (an act has no other inputs or results), so they stay.
 
 What phase 5 says. The account pointed away from where the plan had guessed (identifiers far apart, indentation: the
 places were already right 74 % of the time, and choosing them better changed almost nothing) and toward the blend: it
@@ -137,3 +138,4 @@ and came from counting a symbol two contributors hold twice.
 | phase | what | result |
 |---|---|---|
 | 8 | reading 8 (`SPEC-reading8.md`): what is held read within the message's own (reading 7) or below all of it, the sender choosing per message and marking it | the frozen corpus the same bytes as reading 7; two B nodes meeting 59,494 to 57,808 bytes; the sender reads twice when something is held |
+| L, narrowed | `tools/narrow.py`: a name an act shares is kept if the act reads it before writing it (a `do` may change it), or writes it and the value may be read after: by an act it does, or after it returns (followed through every call site, in order) | 6 of 1,551 shared names could be the act's own (in `freq`, `index_texts`, `step_follow`, `decode7`, `lean7`), taken off; every message the same to the byte (the frozen corpus, readings 1 to 8; B against C) |

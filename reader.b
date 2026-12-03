@@ -241,7 +241,7 @@ act source_path {  ; PW: SDIR/<name nmw, 16 hex digits>.cnt (sfx 0) or .txt (sfx
 }
 
 act index_texts {  ; every closure of 12 symbols in each source's text, at the first place it stands
-  shares fclose hh nsrc si xmask xshift
+  shares fclose hh nsrc xmask xshift
   xn = 0
   walk si from 0 to nsrc { when TLn[si] > fclose { xn += TLn[si] - fclose } }
   xcap = 64
@@ -396,7 +396,7 @@ act lean_apply {  ; F leans towards symbol ly, as far as W: every other symbol s
 }
 
 act step_follow {  ; symbol t has been read: the follow moves on, or ends and looks for a new place
-  shares fL fat fclose fkind flen fp fself fshort ftb h3 hh nsrc reading s3 s3cap s3count scap scount si ss t xmask xshift
+  shares fL fat fclose fkind flen fp fself fshort ftb h3 hh nsrc reading s3 s3cap s3count scap scount ss t xmask xshift
   fok = 0
   when fL > 0 and fp < flen {
     when fself == 1 { fc = ms[fp] } else { fc = TX[ftb + fp] }
@@ -586,7 +586,7 @@ act seen_regrow {
 }
 
 act freq {
-  shares FS favok fb gh growing k mfav mmax ne nord nsrc si slot t
+  shares FS favok fb gh growing k mfav mmax ne nord nsrc slot t
   walk q from 0 to ne { TE[EL[q]] = 0 }
   ne = 0
   fb = 1

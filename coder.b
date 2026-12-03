@@ -278,7 +278,7 @@ act encode7 {  ; reading 7: ms (n symbols) -> out (op bytes), bits, each symbol 
 
 
 act decode7 {  ; reading 7: bm, already checked against the state -> ms (n symbols)
-  shares b7 b7l bit7 f0 gb growing ib ip n reading t y1in y2in
+  shares b7 b7l bit7 f0 gb growing ib ip n t y1in y2in
   make ms n + 1
   do start_reading
   ip = 19

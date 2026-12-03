@@ -253,7 +253,7 @@ act close_slot {  ; the slot is what was gathered since it began; the next begin
 
 act lean7 {  ; how far each place leans (SPEC-reading2 and 4.1, on masses): L1 for the long place, L2 for the second
   shares L1 L1l L1mo L1my L1o L1y L2 L2l L2mo L2my L2o L2y f2L f2at f2judged f2p fL fat fclose fheld flen fp fself
-  shares fav7 fshort ftwo ly1 ly2 my1 my2 mtot7 reading t top7
+  shares fav7 fshort ftwo ly1 ly2 my1 my2 mtot7 t
   L1 = 0
   L2 = 0
   mt0 = mtot7
