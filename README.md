@@ -312,8 +312,7 @@ to be cheap; an act's names its own by default), with what each step gave.
 
 ## Not yet
 
-- The node: IPv4 addresses as numbers only (no names, no IPv6); one meeting each time it listens; a source held under
-  a name its counts do not give is not yet set aside when the store is read.
+- The node: IPv4 addresses as numbers only (no names, no IPv6); one meeting each time it listens.
 - `bcc.b` reports errors more briefly than `bcc.py` (the line, and what it could not read).
 - On B's own problems (`bench/PROBLEMS.md`): the time per symbol (about 2.5 us each way, xz about 0.4 to pack).
 - Memory against a store: mapping sources in place instead of copying them, and a tighter closure index.

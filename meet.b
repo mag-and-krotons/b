@@ -64,10 +64,43 @@ act decimal {  ; dv: ARG read as a decimal number
 }
 
 ; ---- the store ----
-act load_store {
-  shares haskey haspeers hc hv nhold
+whole FNM u8        ; a file's name, to say it
+
+act cnt_name {  ; cn: the name TMP's counts give (as the reader names a source: n, m, K, O, S, C per order); cok: 0 if
+  ; TMP is too short for the tables it says it holds
+  shares cn cok
+  cok = 1
+  cn = 0
+  when #TMP < 112 { cok = 0 }
+  when cok == 1 {
+    q = 112
+    h = 1469598103934665603
+    walk a from 0 to 6 {
+      na = TMP.8[16 + 16 * a]
+      ma = TMP.8[24 + 16 * a]
+      kp = q
+      cp = kp + 8 * na
+      op = cp + 4 * ma
+      sp = op + 4 * (na + 1)
+      q = sp + ma
+      q += (8 - (q - kp) % 8) % 8
+      ; tables larger than the file: not counts at all
+      when na > #TMP or ma > #TMP or sp + ma > #TMP { cok = 0  close }
+      walk j from 16 + 16 * a to 32 + 16 * a { h = (h ^ TMP[j]) * 1099511628211 }
+      walk j from kp to kp + 8 * na { h = (h ^ TMP[j]) * 1099511628211 }
+      walk j from op to op + 4 * (na + 1) { h = (h ^ TMP[j]) * 1099511628211 }
+      walk j from sp to sp + ma { h = (h ^ TMP[j]) * 1099511628211 }
+      walk j from cp to cp + 4 * ma { h = (h ^ TMP[j]) * 1099511628211 }
+    }
+    cn = h
+  }
+}
+
+act load_store {  ; the sources held: every NAME.cnt whose counts give NAME (any other is skipped, and said so)
+  shares cn cok haskey haspeers hc hv nhold nmw sfx
   list DL from path SDIR0
   make NL 4096
+  make FNM 24
   nhold = 0
   haskey = 0
   haspeers = 0
@@ -86,7 +119,19 @@ act load_store {
         when hv == 16 { okh = 0 }
         v = (v << 4) | (hv & 15)
       }
-      when okh == 1 and nhold < 4096 { NL[nhold] = v  nhold += 1 }
+      when okh == 1 and nhold < 4096 {
+        nmw = v
+        sfx = 0
+        do source_path
+        take TMP from path PW
+        do cnt_name
+        when cok == 1 and cn == v { NL[nhold] = v  nhold += 1 } else {
+          walk j from 0 to 20 { FNM[j] = DL[nb0 + j] }
+          say "  skipping "
+          say raw FNM 20
+          say ": its content does not match its name\n"
+        }
+      }
     }
     when ln == 8 {
       text FN "node.key"

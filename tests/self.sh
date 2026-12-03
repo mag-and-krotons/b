@@ -6,8 +6,9 @@
 #   3. A store made of this repository's own texts: each counted twice, the same bytes and name both times.
 #   4. Every reading, 1 to 8: messages carried and read back exactly, alone, against one source, against several,
 #      a source's own text edited (so following meets and loses its place).
-#   5. Two B nodes meeting on this machine (127.0.0.1), each with its own new key and part of that store: afterwards
-#      the same state, each holding everything both held, every file equal to its original.
+#   5. Two B nodes meeting on this machine (127.0.0.1), each with its own new key and part of that store, one also
+#      holding a source under a name its counts do not give: that one skipped and never given; afterwards the same
+#      state, each holding everything both held, every file equal to its original.
 # Usage (from the repository): sh tests/self.sh
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -86,6 +87,8 @@ half=$((n / 2)); more=$((half + 3))
 mkdir -p "$w/n1" "$w/n2"
 for nm in $(echo "$names" | sed -n "1,${more}p"); do cp "$w/store/$nm.cnt" "$w/store/$nm.txt" "$w/n1/"; done
 for nm in $(echo "$names" | sed -n "${half},\$p"); do cp "$w/store/$nm.cnt" "$w/store/$nm.txt" "$w/n2/"; done
+bad=0123456789abcdef
+cp "$w/store/$first.cnt" "$w/n1/$bad.cnt"; cp "$w/store/$first.txt" "$w/n1/$bad.txt"
 port=$((20000 + $$ % 20000))
 ( "$w/meet" "$w/n1" listen $port 10 > "$w/l.log" 2>&1 ) &
 python3 -c 'import time; time.sleep(0.5)'
@@ -93,10 +96,13 @@ python3 -c 'import time; time.sleep(0.5)'
 wait
 sa=$(grep -o 'state [0-9a-f]\{16\}' "$w/l.log" | tail -1); sb=$(grep -o 'state [0-9a-f]\{16\}' "$w/r.log" | tail -1)
 [ -n "$sa" ] && [ "$sa" = "$sb" ] || { cat "$w/l.log" "$w/r.log"; fail "the two nodes did not reach one state ($sa, $sb)"; }
+grep -q "skipping $bad.cnt: its content does not match its name" "$w/l.log" || fail "a source under another name was not skipped"
+[ ! -e "$w/n2/$bad.cnt" ] || fail "a source under another name was given"
+rm "$w/n1/$bad.cnt" "$w/n1/$bad.txt"
 for d in "$w/n1" "$w/n2"; do
   [ "$(ls "$d"/*.cnt | wc -l)" = "$n" ] || fail "$d does not hold every source"
   for f in "$d"/*.cnt; do nm=$(basename "$f" .cnt)
     cmp -s "$f" "$w/store/$nm.cnt" && cmp -s "$d/$nm.txt" "$w/store/$nm.txt" || fail "$d/$nm differs from the original"
   done
 done
-echo "two B nodes met: one ${sa}, each holding all $n sources, every file its original"
+echo "two B nodes met: one ${sa}, each holding all $n sources, every file its original; a source under another name skipped"
