@@ -80,7 +80,7 @@ whole SH3 u64       ; reading 2: the message's short closures (fshort symbols), 
 whole SH4 u64
 
 act open_sources {
-  shares fclose nord nsrc reading sfx si sstep state stexts
+  shares fclose nord nsrc opens reading sfx si sstep state stexts
   ; the reading: reading 1 (SPEC 4) is orders 0 .. 5 and following after 12 symbols; reading 2 sets its own
   when reading == 0 { reading = 1 }
   when nord == 0 { nord = 6 }
@@ -208,6 +208,7 @@ act open_sources {
     }
   }
   do index_texts
+  opens += 1
 }
 
 whole SDIR u8       ; a store: its directory, and the names of the sources taken from it
@@ -279,21 +280,27 @@ act start_reading {
   make C2 256
   make TF 256
   make TL 256
-  gcap = 65536
-  gshift = 48
-  gmask = 65535
+  ; the growth table, the closures' tables and the growth entries are kept from one reading to the next (a node
+  ; reads many messages): cleared, at the size they grew to, rather than made again
   gcount = 0
-  make G 4 * gcap
+  when #G == 0 { make G 4 * 65536 } else { walk q from 0 to #G { G[q] = 0 } }
+  gcap = #G / 4
+  gmask = gcap - 1
+  gshift = 64
+  c = gcap
+  walk { close when c <= 1  c = c >> 1  gshift -= 1 }
   make GSL 8
-  make PV 4 * #ms + 65536
+  when #PV < 4 * #ms + 65536 { make PV 4 * #ms + 65536 }
   pn = 1
   make HIT 64
   make TRI 64
-  scap = 65536
-  sshift = 48
-  smask = 65535
   scount = 0
-  make SH 2 * scap
+  when #SH == 0 { make SH 2 * 65536 } else { walk q from 0 to #SH { SH[q] = 0 } }
+  scap = #SH / 2
+  smask = scap - 1
+  sshift = 64
+  c = scap
+  walk { close when c <= 1  c = c >> 1  sshift -= 1 }
   fL = 0
   fp = 0
   flen = 0
@@ -312,11 +319,13 @@ act start_reading {
   when reading >= 3 { make OX 1600  make OC 1600  make OS 8  make OEN 8  make ONN 8  make OU 8  make OW 8  make PV3 256 }
   when reading >= 7 { do start7 }
   when fshort > 0 {
-    s3cap = 65536
-    s3shift = 48
-    s3mask = 65535
     s3count = 0
-    make SH3 2 * s3cap
+    when #SH3 == 0 { make SH3 2 * 65536 } else { walk q from 0 to #SH3 { SH3[q] = 0 } }
+    s3cap = #SH3 / 2
+    s3mask = s3cap - 1
+    s3shift = 64
+    c = s3cap
+    walk { close when c <= 1  c = c >> 1  s3shift -= 1 }
   }
 }
 

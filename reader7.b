@@ -25,9 +25,8 @@ whole KT u32        ; per source and order, per view: its sums' number in GT (fr
 whole KTB u64       ; where each source and order's begin in KT
 
 act start7 {
-  shares nsrc
-  make WX 6 * 256 * (nsrc + 2) + 16
-  make WXb 6 * 256 * (nsrc + 2) + 16
+  shares nsrc opens t7opens
+  when #WX < 6 * 256 * (nsrc + 2) + 16 { make WX 6 * 256 * (nsrc + 2) + 16  make WXb 6 * 256 * (nsrc + 2) + 16 }
   make WS 6 * nsrc + 16
   make WL 6 * nsrc + 16
   make WZ 6 * nsrc + 16
@@ -46,35 +45,42 @@ act start7 {
   }
   make OTN 6 * nsrc + 16
   make OTB (6 * nsrc + 16) * (nsrc + 2)
-  ; each source's dense views (more than 16 symbols) get their sums once, here
-  nk = 0
-  make KTB 6 * nsrc + 6
-  walk ix from 0 to 6 * nsrc { KTB[ix] = nk  nk += TN[ix] }
-  make KT nk + 1
-  nd = 257
-  walk ix from 0 to 6 * nsrc {
-    ob = TOp[ix]
-    walk i from 0 to TN[ix] {
-      when ST.4[ob + 4 * i + 4] - ST.4[ob + 4 * i] > 16 { KT[KTB[ix] + i] = nd  nd += 1 }
+  when t7opens != opens {
+    ; each source's dense views (more than 16 symbols) get their sums once, here
+    nk = 0
+    make KTB 6 * nsrc + 6
+    walk ix from 0 to 6 * nsrc { KTB[ix] = nk  nk += TN[ix] }
+    make KT nk + 1
+    nd = 257
+    walk ix from 0 to 6 * nsrc {
+      ob = TOp[ix]
+      walk i from 0 to TN[ix] {
+        when ST.4[ob + 4 * i + 4] - ST.4[ob + 4 * i] > 16 { KT[KTB[ix] + i] = nd  nd += 1 }
+      }
     }
-  }
-  make GT 512 * nd
-  walk ix from 0 to 6 * nsrc {
-    ob = TOp[ix]
-    sb = TSp[ix]
-    cb = TCp[ix]
-    walk i from 0 to TN[ix] {
-      tn = KT[KTB[ix] + i]
-      when tn != 0 {
-        walk j from ST.4[ob + 4 * i] to ST.4[ob + 4 * i + 4] {
-          cq = ST.4[cb + 4 * j]
-          q = 256 + REV[ST[sb + j]]
-          walk { close when q == 0  GT[512 * tn + q] += cq  q = q >> 1 }
+    make GT 512 * nd
+    walk ix from 0 to 6 * nsrc {
+      ob = TOp[ix]
+      sb = TSp[ix]
+      cb = TCp[ix]
+      walk i from 0 to TN[ix] {
+        tn = KT[KTB[ix] + i]
+        when tn != 0 {
+          walk j from ST.4[ob + 4 * i] to ST.4[ob + 4 * i + 4] {
+            cq = ST.4[cb + 4 * j]
+            q = 256 + REV[ST[sb + j]]
+            walk { close when q == 0  GT[512 * tn + q] += cq  q = q >> 1 }
+          }
         }
       }
     }
+    make GJ 257 * 256
+    t7opens = opens
+  } else {
+    ; the same sources as the reading before: their sums stand; growth's (the first 257) and its places cleared
+    walk q from 0 to 257 * 512 { GT[q] = 0 }
+    walk q from 0 to 257 * 256 { GJ[q] = 0 }
   }
-  make GJ 257 * 256
 }
 
 act freq7 {  ; each order's entries for symbol t, the weights, the total mass and the places' symbols' masses (2^31 units)

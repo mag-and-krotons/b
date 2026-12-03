@@ -14,33 +14,40 @@ act encode {  ; ms (n symbols), against the state the reader holds -> out (op by
   when reading >= 8 { do encode8 } else when reading >= 7 { do encode7 } else { do encode_sym }
 }
 
-whole OUT0 u8
 
-act encode8 {  ; reading 8 (SPEC-reading8.md): read with the held texts' views within the message's own (as reading 7) and
-  ; below all of them; the smaller kept, and which said in the third byte (64)
-  shares bits hbelow nsrc op
+act encode8 {  ; reading 8 (SPEC-reading8.md): what is held read within the message's own (as reading 7) or below all of
+  ; it, chosen before reading: within if at least 1 in 16 of the message's closures (fclose symbols) stand in a held text
+  ; (the message is then that text's language), else below; said in the third byte (64). The message is read once.
+  shares bits fclose hbelow n nsrc op xmask xshift
   hbelow = 0
-  do encode7
-  ; with nothing held, the two are one
   held = 0
   walk ix from 0 to 6 * nsrc { held += TN[ix] }
-  when held != 0 {
-    op0 = op
-    bits0 = bits
-    make OUT0 op0
-    walk q from 0 to op0 { OUT0[q] = out[q] }
-    hbelow = 1
-    do start_reading
-    do encode7
-    when op0 <= op {
-      walk q from 0 to op0 { out[q] = OUT0[q] }
-      op = op0
-      bits = bits0
-      hbelow = 0
-    } else {
-      out[2] = out[2] | 64
+  when held != 0 and n >= fclose {
+    found = 0
+    walk t2 from fclose to n + 1 {
+      hh = 1469598103934665603
+      walk fi from t2 - fclose to t2 { hh = (hh ^ ms[fi]) * 1099511628211 }
+      walk sk from 0 to nsrc {
+        si = ORD[sk]
+        xs = ((hh ^ ((si + 1) * 0x9e3779b97f4a7c15)) * 0x9e3779b97f4a7c15) >> xshift
+        walk {
+          close when XS[xs] == 0
+          close when XS[xs] == si + 1 and XH[xs] == hh
+          xs = (xs + 1) & xmask
+        }
+        when XS[xs] != 0 {
+          pq = XP[xs]
+          tb = TB[si]
+          same = 1
+          walk fi from 0 to fclose { when TX[tb + pq - fclose + fi] != ms[t2 - fclose + fi] { same = 0  close } }
+          when same == 1 { found += 1  close }
+        }
+      }
     }
+    when 16 * found < n + 1 - fclose { hbelow = 1 }
   }
+  do encode7
+  when hbelow == 1 { out[2] = out[2] | 64 }
 }
 
 act encode_sym {  ; readings 1 to 6: each symbol coded by its share of all 256

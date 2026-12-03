@@ -302,8 +302,8 @@ reading 7, falling back to 6 to 2, and to 1 with a C node.
 `SPEC-reading8.md`, `send8`, `receive8`: reading 7, with a second place for what is held: within the message's own
 counts (as reading 7), or below all of them. A held text in the message's own language belongs within; one that is
 only built the same way belongs below. The sender reads both and keeps the smaller, marking which; the receiver reads
-as marked. On the frozen corpus, the same bytes as reading 7; two B nodes meeting, 57,808 bytes against 59,494. The
-cost: the sender reads twice when anything is held.
+as marked. The sender chooses from the structure before reading: within when at least 1 in 16 of the message's
+12-symbol closures stand in a held text. On the frozen corpus, the same bytes as reading 7, in the same time.
 
 ## The plan
 

@@ -21,9 +21,11 @@ leans; the 8 decisions) is reading 7's, over slots instead of orders.
 
 ## 2. The sender's choice
 
-The sender reads the message within, and, if anything is held (a source with any view), again below, from the start;
-it keeps the one with fewer bytes (within, on a tie) and marks the message: the third byte is `grow + 14`, plus 64 when
-below. The receiver reads it as marked. The meeting: a node of reading 8 writes 8 in the last byte of its address; the
+The sender chooses before reading, from the structure: if anything is held (a source with any view) and the message
+has at least 12 symbols, it counts the message's closures (each run of 12 symbols ending at t, for t = 12 .. n) that
+stand in a held text, at the place the held texts' closure index records for them (SPEC 4.1, the sources in ascending
+order of name); within if at least 1 in 16 do (16 found >= n - 11), else below. Nothing held: within. The third byte is
+`grow + 14`, plus 64 when below. The receiver reads it as marked. The meeting: a node of reading 8 writes 8 in the last byte of its address; the
 exchange is read with the highest reading both greetings carry; each source given is marked by itself.
 
 ## 3. Why
@@ -37,4 +39,7 @@ both, and which the message needs is known only by reading it.
 ## 4. What it gives
 
 The frozen corpus: the same bytes as reading 7 (every case there is within). Two B nodes meeting: 57,808 bytes against
-59,494. The cost: the sender reads twice when anything is held (half: 3.41 s against 1.62).
+59,494. The choice costs one pass over the message's closures (half: 1.77 s against reading 7's 1.63). Measured before
+this rule, on the cases above: within-better messages had 15 to 98 % of their closures in what is held, below-better
+0.4 to 3 %. An earlier rule read the message both ways and kept the smaller: the same choices on every case measured
+here, at twice the sender's time.
