@@ -3,7 +3,7 @@
 ;   1. B rebuilds itself: bin/b builds b.b, that builds b.b again: the same bytes, and they are bin/b.
 ;   2. The language: first.b (every act once), names.b (an act's names are its own), names_bad.b and names_early.b
 ;      (refused), once.b (a file used again, taken once), own.b (a whole taken from a file is its own); B on Linux
-;      (under.b); the structure (band.b).
+;      (under.b); the structure (band.b); the base (base.b: values on the structure, by its own laws).
 ;   3. A store of the repository's own texts: named by where their symbols stand, the same twice; one altered, not held.
 ;   4. Remainders: every text against all the others, made again from its remainder alone, whole.
 ;   5. Two nodes meeting: one state, every text the same in both; a text under a name it does not give, never held.
@@ -513,6 +513,11 @@ do sb0  text T "own"  do arg_w  text T "own.txt"  do arg_w  text T "own.out"  do
 text T "own.out"  do wpath  text T "tests/own.expected"  do lit_pq  do same_pq
 when sm == 0 { text T "own.b: a whole taken from a file changed with the file"  do bad }
 say "B on Linux: a call to the system, a whole's address, a view of any memory, as tests/under.expected says\n"
+text T "tests/base"  do build
+do sb0  text T "base"  do arg_w  text T "base.out"  do wpath_o  do go
+text T "base.out"  do wpath  text T "tests/base.expected"  do lit_pq  do same_pq
+when sm == 0 { text T "base.b: values on the structure do not keep its laws"  do bad }
+say "the base: values band upon band, each position its pair; adding, taking away, times and decimal, by the structure's own laws\n"
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
 
 ; ==== 3. a store of the repository's own texts ====
