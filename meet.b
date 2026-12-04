@@ -6,6 +6,8 @@
 ;   bmeet STORE reach A.B.C.D PORT               reach the node at that IPv4 address and port
 ;   bmeet STORE known                            meet every peer it knows, in turn, where each said it can be reached,
 ;                                                and again while a round changed anything
+;   bmeet STORE ask QUERY                        where the text in file QUERY stands in what this node holds, and what
+;                                                follows there (ask.b)
 ;   bmeet STORE wake                             rebuild every source's counts from its text, and the sources held as
 ;                                                their remainder, and leave them so (until the node next rests), for
 ;                                                whatever reads the store's files
@@ -19,7 +21,7 @@
 use "coder.b"
 use "counts.b"
 use "ed25519.b"
-use "know.b"
+use "ask.b"
 
 whole ARG u8
 whole SDIR0 u8      ; the store's directory and a 0 byte
@@ -55,6 +57,7 @@ whole RMF u8        ; a remainder file
 whole HVN u64       ; the store at waking: the names whose counts are there, and those held as remainder
 whole RNN u64
 whole RDN u8
+whole AQ u8         ; a query
 whole TXN u64       ; the store at waking: the names whose text is there
 
 ; ---- small acts on bytes ----
@@ -652,6 +655,8 @@ act wake_store {  ; every source held as its remainder whose text is not there: 
     }
   }
   make RDN nrn + 1
+  make SL 1
+  opened = 0
   walk ri from 0 to nrn {
     walk j from 0 to nhv { when HVN[j] == RNN[ri] { RDN[ri] = 1  close } }
   }
@@ -679,10 +684,19 @@ act wake_store {  ; every source held as its remainder whose text is not there: 
       }
       when okr == 0 { RDN[ri] = 2 }
       when okr == 1 {
-        make SL nb + 1
-        walk b from 0 to nb { SL[b] = RMF.8[4 + 8 * b] }
-        nsrc = nb
-        do as_eight
+        ; the same base as the last one read: it stands open already (a meeting's remainders share theirs)
+        same = 0
+        when opened == 1 and nb == nsrc {
+          same = 1
+          walk b from 0 to nb { when SL[b] != RMF.8[4 + 8 * b] { same = 0  close } }
+        }
+        when same == 0 {
+          make SL nb + 1
+          walk b from 0 to nb { SL[b] = RMF.8[4 + 8 * b] }
+          nsrc = nb
+          do as_eight
+          opened = 1
+        }
         make bm #RMF - 4 - 8 * nb
         walk j from 0 to #bm { bm[j] = RMF[4 + 8 * nb + j] }
         RDN[ri] = 2
@@ -767,6 +781,42 @@ do wake_store
 name ARG from arg 2
 when ARG[0] == 119 { end 0 }
 do load_store
+; ask QUERY: where the query stands in what this node holds, and what follows there
+when ARG[0] == 97 {
+  take AQ from arg 3
+  akcap = 1
+  walk ni from 0 to nhold { nmw = NL[ni]  sfx = 1  do source_path  take KNT from path PW  akcap += #KNT }
+  aknsrc = nhold
+  do ask_start
+  walk ni from 0 to nhold { nmw = NL[ni]  sfx = 1  do source_path  take KNT from path PW  aksrc = ni  do ask_hold }
+  make KNT #AQ
+  walk j from 0 to #AQ { KNT[j] = AQ[j] }
+  do ask_read
+  say "the query: ", #AQ, " symbols, ", akread, " standing in what this node holds (", nhold, " sources)\n"
+  when akrun < 8 { say "  it stands nowhere one symbol after another: it departs from all this node holds\n" } else {
+    si = 0
+    walk j from 0 to nhold { when ASB[j] <= akg { si = j } }
+    ln = 1
+    walk j from ASB[si] to akg { when AT[j] == 10 { ln += 1 } }
+    nmw = NL[si]
+    walk j from 0 to 12 { FNM[j] = HX[(nmw >> (60 - 4 * j)) & 15] }
+    say "  it stands in ", raw FNM 12, " at line ", ln, ": ", akrun, " symbols one after another"
+    when akend + 1 < #AQ { say "; then it departs (its last ", #AQ - 1 - akend, " symbols)" }
+    say "\n"
+    st = akg + 1
+    when akend + 1 == #AQ and AT[st] != 0 {
+      e = st
+      walk { close when AT[e] == 0 or e - st >= 600  close when e > st + 1 and AT[e] == 10 and AT[e - 1] == 10  e += 1 }
+      make AQ e - st
+      walk j from st to e { AQ[j - st] = AT[j] }
+      say "  what follows there:\n"
+      say raw AQ e - st
+      say "\n"
+    }
+  }
+  do rest_store
+  end 0
+}
 do load_key
 do load_peers
 make ADDR 96

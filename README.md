@@ -21,6 +21,7 @@ Four layers, each built on the one before, with no C compiler, assembler, linker
     ./bmeet STORE reach A.B.C.D PORT                #   or reach one
     ./bmeet STORE known                             #   or meet everyone it knows, until a round changes nothing
     ./bmeet STORE wake                              #   or only make its counts and remainders' texts, for other readers
+    ./bmeet STORE ask QUERY                         #   or say where the text in QUERY stands in what it holds
     sh tests/run.sh                                 # B by itself: from nothing, the language, every reading, two nodes
     sh tests/run.sh STORE C_B                       # and against a store and the C kernel's b (BeTeR-Kernel, b/)
 
@@ -379,10 +380,26 @@ those too (each once its whole base is there). `bmeet STORE wake` only wakes the
 files (the C kernel, in `tests/meet_test.sh`). `drop path P` (or `drop arg N`) is the language's act for it: the file
 is gone, and one that was not there is gone already.
 
-A store of the repository's 53 texts: 340,657 bytes at rest (20 sources as remainders), where its texts and counts were
+Remainders taken in one meeting share their base, which is opened once when the node wakes (12 remainders: 0.85 to
+0.30 s). A store of the repository's 53 texts: 340,657 bytes at rest (20 sources as remainders), where its texts and counts were
 7,103,607. Waking it counts every text in 56 ms. An edited copy of `reader.b` (a line in 40 changed), 30,465 symbols,
 95.6 % known: 206 bytes. Woken, a node gave every source to a node holding nothing, text and counts each equal to the
 original byte for byte, in the same state; B against C unchanged.
+
+## Asking a node (`ask.b`)
+
+`bmeet STORE ask QUERY` reads the query on the structure against everything the node holds, as `know.b` reads: every
+position of every held text stands at the place where its walks close (the first place kept). A query's position is
+read at the longest walk that closes, which gives a place; standing there, the next symbol is one step ahead (the held
+text's next symbol, or the query departs there); standing anew, one step back as far as the query and the held text
+agree. Nothing is searched. The node says where the most of the query stands one symbol after another (the source and
+its line) and, when the query stands there to its end, what follows there in the held text.
+
+On the repository's 52 texts: `act know_slot {` stands in `know.b` at line 68, all 15 symbols, and what follows is that
+act; a sentence held nowhere verbatim stands where its longest part does (17 of 46 symbols); `zebra quantum violin`
+departs from all of it. An answer takes 0.6 s, most of it placing every held position (337 KB, walks of 4 down to 1).
+The first place kept is the weakness: a walk of 4 each side that closes in many places stands only at the first, so
+the step ahead and back is what finds the right one.
 
 ## The plan
 

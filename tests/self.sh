@@ -11,6 +11,7 @@
 #      holding a source under a name its counts do not give: that one skipped and never given; afterwards the same
 #      state, each holding everything both held, every file equal to its original. At rest a store holds texts only (the
 #      counts made when it wakes); one known almost entirely, as its remainder. Woken, a node gives every source exactly.
+#      Asked, a node says where a query stands in what it holds, and what follows there.
 #   6. One B node listening while three arrive in turn: it meets each, listens again after each, and stops when a
 #      meeting changes nothing; every store then holds everything.
 #   7. Three B nodes closing through whom they know: X meets Y and then Z (learning where each can be reached); then,
@@ -134,7 +135,10 @@ echo "two B nodes met: one ${sa}, each holding all $((n + 1)) sources, every fil
 mkdir -p "$w/n0"
 port=$((port + 3))
 ( "$w/meet" "$w/n1" listen $port 3 > "$w/l.log" 2>&1 ) &
-python3 -c 'import time; time.sleep(0.5)'
+python3 -c 'import time, sys
+for i in range(200):
+    if "listening" in open(sys.argv[1]).read(): break
+    time.sleep(0.05)' "$w/l.log"
 "$w/meet" "$w/n0" reach 127.0.0.1 $port > "$w/r.log" 2>&1 || true
 wait
 s0=$(grep -o 'state [0-9a-f]\{16\}' "$w/r.log" | tail -1)
@@ -146,6 +150,18 @@ for f in "$w/ref"/*.cnt; do nm=$(basename "$f" .cnt)
 done
 [ -e "$w/n1/$ed.rm" ] && [ ! -e "$w/n1/$ed.txt" ] || fail "the woken node did not rest again"
 echo "a node woken from its texts and remainders: the same ${s0}, every source given exactly (text and counts), at rest again"
+# asking: a line of know.b stands where it is in it, and what follows there is know.b's next line; random words depart
+kn=$("$w/count" "$here/know.b" "$w/kn.cnt"); line=$(grep -n '^act know_slot {' "$here/know.b" | cut -d: -f1)
+printf 'act know_slot {' > "$w/q"
+"$w/meet" "$w/n1" ask "$w/q" > "$w/a.log"
+grep -q "it stands in ${kn%????} at line $line: 15 symbols one after another" "$w/a.log" || { cat "$w/a.log"; fail "a line held did not stand where it is"; }
+sed -n "${line},$((line + 1))p" "$here/know.b" | cut -c16- | head -1 > "$w/want"; sed -n "$((line + 1))p" "$here/know.b" >> "$w/want"
+sed -n '/what follows there/,$p' "$w/a.log" | sed -n 2,3p > "$w/got"
+cmp -s "$w/want" "$w/got" || { cat "$w/a.log"; fail "what follows is not the held text's rest of the line and next line"; }
+printf 'zebra quantum violin' > "$w/q"
+"$w/meet" "$w/n1" ask "$w/q" | grep -q "it departs from all this node holds" || fail "words held nowhere did not depart"
+[ -z "$(ls "$w/n1" | grep '\.cnt$' | grep -v "$bad")" ] || fail "asked, the node did not rest"
+echo "asking a node: a held line stands where it is (know.b line $line) and what follows there is the held text itself; words held nowhere depart"
 
 # ---- 6. one node listening, several arriving ----
 third=$((n / 3)); two=$((2 * third))
