@@ -100,22 +100,22 @@ act know_read {
   knk = 0
   knd = 0
   walk p from 0 to #KNT {
-    got = 0
+    hit = 0
     walk lv from 0 to 4 {
-      next when got == 1
+      next when hit == 1
       knw = 4 - lv
       knt = p
       do know_key
       do know_slot
       when knf == 1 {
-        got = 1
+        hit = 1
         x = KNT[p]
         m = 0
         walk q from 1 to 5 { v = KNM[5 * kns + q]  walk { close when v == 0  v = v & (v - 1)  m += 1 } }
         when m == 1 and (KNM[5 * kns + 1 + (x >> 6)] >> (x & 63)) & 1 == 1 { knk += 1 }
       }
     }
-    when got == 0 { knd += 1 }
+    when hit == 0 { knd += 1 }
     ; the positions whose walks are complete now stand in what is held
     walk k from 1 to 5 { when p >= k { knw = k  knt = p - k  do know_put } }
   }

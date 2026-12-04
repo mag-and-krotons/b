@@ -91,7 +91,7 @@ act read_file {     ; FIN: the file at UPATH (a 0 byte after it)
 
 act expand {  ; the file at UPATH (its directory: UDIR) into SRC at nsrc, every `use` in it in place
   shares nkeep nseen nsrc upn
-  local fstart flen dstart dlen lstart lend q k ustart ulen first0 seenat
+  local fstart flen dstart dlen lstart lend q k ustart ulen first0
   do read_file
   ; keep this file's text and directory where nested uses cannot disturb them
   fstart = nkeep
@@ -143,7 +143,7 @@ act expand {  ; the file at UPATH (its directory: UDIR) into SRC at nsrc, every 
       k += ulen
       upn = k
       do normalize
-      ; passed through already, on the way here?
+      ; taken already? (once in a program: its acts and wholes are the program's)
       already = 0
       q = 0
       walk {
@@ -162,14 +162,12 @@ act expand {  ; the file at UPATH (its directory: UDIR) into SRC at nsrc, every 
         walk q from 0 to upn { UPATH[q] = PN[q]  SEENB[nseen + q] = PN[q] }
         UPATH[upn] = 0
         SEENB[nseen + upn] = 0
-        seenat = nseen
         nseen += upn + 1
         k = 0
         walk q from 0 to upn { when PN[q] == 47 { k = q } }
         make UDIR k
         walk q from 0 to k { UDIR[q] = PN[q] }
         do expand
-        nseen = seenat
       }
     }
     lstart = lend + 1

@@ -25,7 +25,7 @@
 ;   local X Y ...                 names an act declares its own
 ;   say "text", E, hex E [width], raw W N     to the standard output (raw: W's first N bytes as they are)
 ;   text W "bytes"                W: those bytes (and a 0 after them, not counted)
-;   use "file.b"                  that file's acts and wholes, here
+;   use "file.b"                  that file's acts and wholes, here (the first time; once in a program)
 ;   take W from path P   give W N to path P [secret|runnable]   P: a whole holding a path and a 0 byte
 ;                                 (secret: only its owner reads it; runnable: it may be run)
 ;   name W from arg E             W: the argument's own bytes        list W from path P   W: the directory's entries

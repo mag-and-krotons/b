@@ -27,6 +27,38 @@ and it rebuilds itself to the same bytes. `bin/b` is B's only seed.
 - `know.b`: what is held, on the structure: a text read against it, known where one symbol stands, new where nothing closes.
 - `ask.b`: where a text stands in what is held: its parts standing one after another, and what follows there.
 
-## Being rebuilt
+## What a node holds (`hold.b`)
 
-The store, the reading and the meeting of nodes are being rebuilt from the structure alone (`PLAN.md`).
+A text is named by where each of its symbols stands on the structure: at every position the walks of 4 arriving and
+4 leaving (half a lap away), their remainders, and the symbol there, folded in order, and the text's length. At rest a
+store is a directory of texts, each under its name; a file whose text does not give its name is not held. The state:
+the names held, in order, folded.
+
+## A text's remainder (`rem.b`)
+
+Every place in what is held is reached by the 4 symbols that arrive there, walked on the structure (for a walk of 4 the
+remainder is the walk itself, exact). A text is read through what is held: at each position, the places its last 4
+symbols arrive at; standing at one, one step ahead while the held text goes on as the text does; the place it goes on
+longest from is where it stands. Its remainder is the parts that stand (where, how long) and the symbols that stand
+nowhere, as they are; the text comes back from what is held and its remainder alone, and its name says it came back
+whole. On the repository's 34 texts, each against all the others: every one back whole, 218,531 symbols as 179,350
+bytes; a held text with a line in 40 changed, 47,256 symbols, as 713 bytes.
+
+## Nodes meeting (`node.b`)
+
+    node STORE put FILE ...           hold those texts
+    node STORE look                   how many texts, how many symbols, the state
+    node STORE listen PORT SECONDS    meet whoever arrives, again after each, until a meeting changes nothing
+    node STORE reach A.B.C.D PORT     reach a node
+
+Each says the names it holds; what both hold is the base; each gives the other every text it lacks as its remainder
+against the base, the one that reached first giving first; a text is taken only if, made again, it gives the name it
+came under. Both leave in one state.
+
+## B checks itself
+
+`tests/self.b`: B rebuilds itself to the same bytes; the language (every act once, names of their own, refusals, a file
+used again taken once, a taken whole its own); B on Linux; the structure; a store of the repository's texts (named the
+same twice, an altered file not held); every text's remainder against all the others, back whole; two nodes meeting
+into one state with every text the same bytes, a text under a name it does not give never held; one node listening
+while three arrive in turn, stopping when a meeting changes nothing.

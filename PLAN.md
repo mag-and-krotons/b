@@ -6,10 +6,13 @@ against it, a bootstrap through another language, a compiler for another languag
 What is kept: the language, its compiler and assembler (building themselves), B on Linux, and the structure (`band.b`,
 `closure.b`, `grow.b`, `know.b`, `ask.b`).
 
-What is rebuilt from the structure:
-1. The store: the texts held, each named by where it stands on the structure, and the whole they make together.
-2. The reading and the remainder: a text read where it stands in what is held; its remainder against what is held,
-   exactly, so that it can be rebuilt from what is held and the remainder alone.
-3. The meeting: two nodes give each other what the other lacks as remainders against what both hold, until a meeting
-   changes nothing.
+Rebuilt from the structure (done, 2026-12-04):
+1. The store (`hold.b`): texts named by where their symbols stand; the state, their names folded.
+2. The remainder (`rem.b`): a text read where it stands in what is held: the parts that stand and the symbols that stand
+   nowhere; made again exactly from what is held and the remainder alone.
+3. The meeting (`node.b`): what the other lacks, given as remainders against what both hold, until a meeting changes
+   nothing.
 4. The self-check covers each, from this repository alone.
+
+Found in B on the way, and fixed: a file used twice was taken twice (now once in a program); a whole taken from a file
+followed the file when it was written after (now it holds its own bytes).

@@ -625,9 +625,9 @@ act s_wait {  ; X: the status of the program started as E, once it ends
   sname = N1[s]  sr = 0  do store
 }
 
-act s_take {
+act s_take {  ; the file read into the whole's own memory: what the whole holds is its own, whatever the file does after
   shares el flab fstat lg lhint lw mline po_p sn0 sw_sh sw_w
-  local s lab one sh
+  local s lab one sh top done
   s = sn0
   lw = N1[s]  do log2w  sh = lg
   do save
@@ -643,10 +643,20 @@ act s_take {
   text Z "STORE8 - - 1 V__n r6"  do e_line
   lhint = 0  do label  one = el
   text Z "CMPI r6 0"  do e_line  text Z "JNE"  el = one  do e_jmp  text Z "SET r6 1"  do e_line  el = one  do e_def
-  text Z "SET r7 0"  do e_line  text Z "SET r2 3"  do e_line  text Z "SET r10 2"  do e_line
-  text Z "LOAD8 r8 - - 1 V__fd"  do e_line  text Z "SET r9 0"  do e_line  text Z "SET r0 9"  do e_line  text Z "SYS"  do e_line
+  text Z "SET r7 0"  do e_line  text Z "SET r2 3"  do e_line  text Z "SET r10 34"  do e_line
+  text Z "SET r8 18446744073709551615"  do e_line  text Z "SET r9 0"  do e_line  text Z "SET r0 9"  do e_line  text Z "SYS"  do e_line
   text Z "CMPI r0 -4096"  do e_line  text Z "JA"  el = lab  do e_jmp
   text Z "STORE8 - - 1 V__base r0"  do e_line
+  ; the file's bytes read into it, however many reads that takes
+  text Z "COPY r6 r0"  do e_line  text Z "LOAD8 r2 - - 1 V__n"  do e_line
+  lhint = 0  do label  top = el
+  lhint = 0  do label  done = el
+  el = top  do e_def
+  text Z "CMPI r2 0"  do e_line  text Z "JE"  el = done  do e_jmp
+  text Z "LOAD8 r7 - - 1 V__fd"  do e_line  text Z "SET r0 0"  do e_line  text Z "SYS"  do e_line
+  text Z "CMPI r0 0"  do e_line  text Z "JLE"  el = lab  do e_jmp
+  text Z "ADD r6 r0"  do e_line  text Z "SUB r2 r0"  do e_line  text Z "JMP"  el = top  do e_jmp
+  el = done  do e_def
   text Z "SET r0 3"  do e_line  text Z "LOAD8 r7 - - 1 V__fd"  do e_line  text Z "SYS"  do e_line
   do restore
   sw_w = N1[s]  sw_sh = sh  do store_whole

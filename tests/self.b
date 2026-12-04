@@ -2,7 +2,12 @@
 ; self && ./self). Every program it checks, it builds with bin/b and runs itself; every file it compares, it reads.
 ;   1. B rebuilds itself: bin/b builds b.b, that builds b.b again: the same bytes, and they are bin/b.
 ;   2. The language: first.b (every act once), names.b (an act's names are its own), names_bad.b and names_early.b
-;      (refused); B on Linux (under.b); the structure (band.b) as tests/band.expected says.
+;      (refused), once.b (a file used again, taken once), own.b (a whole taken from a file is its own); B on Linux
+;      (under.b); the structure (band.b).
+;   3. A store of the repository's own texts: named by where their symbols stand, the same twice; one altered, not held.
+;   4. Remainders: every text against all the others, made again from its remainder alone, whole.
+;   5. Two nodes meeting: one state, every text the same in both; a text under a name it does not give, never held.
+;   6. One node listening while three arrive in turn, stopping when a meeting changes nothing.
 
 whole SB u8         ; a string being built
 whole T u8          ; a text, as written here
@@ -19,13 +24,15 @@ whole EN u8         ; their names, one after another, and where each begins, how
 whole ENO u64
 whole ENL u64
 whole END u8
-whole NMS u64       ; the store's names, ascending
 whole HS u64        ; names held (to count them once)
 whole STP u8        ; the store's directory as a path piece
 whole DIG u8
 whole F4 u8
-whole FP u8         ; a path kept
-whole FL u8         ; a listing kept
+whole FLT u8        ; the repository's texts: their paths
+whole FLO u64
+whole FL2 u8
+whole KT0 u8        ; a text kept, to be put back
+whole HS2 u64
 
 ; ---- strings ----
 act sb0 {
@@ -59,14 +66,6 @@ act sbn {  ; sv in decimal
   walk j from 0 to nd { SB[nsb + j] = DIG[nd - 1 - j] }
   nsb += nd
 }
-act sbx {  ; xv as 16 hex digits
-  shares nsb xv
-  walk j from 0 to 16 {
-    d = (xv >> (60 - 4 * j)) & 15
-    when d < 10 { SB[nsb + j] = 48 + d } else { SB[nsb + j] = 87 + d }
-  }
-  nsb += 16
-}
 act sbz {
   shares nsb
   SB[nsb] = 0
@@ -88,12 +87,6 @@ act to_pq {
   make PQ nsb + 1
   walk j from 0 to nsb { PQ[j] = SB[j] }
   PQ[nsb] = 0
-}
-act to_po {
-  shares nsb
-  make PO nsb + 1
-  walk j from 0 to nsb { PO[j] = SB[j] }
-  PO[nsb] = 0
 }
 act wpath {  ; PP: the work directory / T (the string being built untouched)
   make PP #WK + #T + 2
@@ -224,46 +217,6 @@ act ends_t {  ; es: 1 if EN's entry ei ends with T
     walk j from 0 to #T { when EN[b0 + j] != T[j] { es = 0  close } }
   }
 }
-act entry_name {  ; nv, nok: EN's entry ei as a 16-hex-digit name and a suffix ("NAME.x"), nok 0 if it is not one
-  shares ei nok nv
-  nok = 0
-  nv = 0
-  when ENL[ei] >= 18 and EN[ENO[ei] + 16] == 46 {
-    nok = 1
-    walk j from 0 to 16 {
-      c = EN[ENO[ei] + j]
-      when c >= 48 and c <= 57 { nv = (nv << 4) | (c - 48) }
-      else when c >= 97 and c <= 102 { nv = (nv << 4) | (c - 87) }
-      else { nok = 0 }
-    }
-  }
-}
-act held {  ; hn: how many sources the directory PP holds (NAME.cnt, NAME.txt or NAME.rm, each name once)
-  shares ei es hn nen nok nv
-  do lsdir
-  make HS nen + 1
-  hn = 0
-  walk ei from 0 to nen {
-    do entry_name
-    ok = 0
-    when nok == 1 {
-      text T ".cnt"  do ends_t  ok = ok | es
-      text T ".txt"  do ends_t  ok = ok | es
-      text T ".rm"   do ends_t  ok = ok | es
-    }
-    when ok == 1 {
-      seen = 0
-      walk j from 0 to hn { when HS[j] == nv { seen = 1  close } }
-      when seen == 0 { HS[hn] = nv  hn += 1 }
-    }
-  }
-}
-act count_suffix {  ; cs: how many entries of PP end with T
-  shares cs ei es nen
-  do lsdir
-  cs = 0
-  walk ei from 0 to nen { do ends_t  cs += es }
-}
 act clear_dir {  ; every entry of PP dropped (a directory's own entries first), then PP
   shares ei nen nsb
   make PQ #PP
@@ -322,10 +275,6 @@ act clear_dir {  ; every entry of PP dropped (a directory's own entries first), 
   walk j from 0 to #PQ { PP[j] = PQ[j] }
   drop path PP
 }
-act copy_pq {  ; the file PP, copied to PQ
-  take F1 from path PP
-  give F1 #F1 to path PQ
-}
 
 ; ---- programs ----
 act build {  ; T: a program's file (repository-relative, no .b); built as WK/<its last part>
@@ -366,12 +315,6 @@ act arg_t {  ; an argument: T
   shares nsb
   do sbt  do sbz
 }
-act arg_pp {  ; an argument: the path PP
-  shares nsb
-  walk j from 0 to #PP - 1 { SB[nsb + j] = PP[j] }
-  nsb += #PP - 1
-  do sbz
-}
 act wait_listening {  ; the log PO says the node listens (within 10 s)
   shares hs
   walk i from 0 to 200 {
@@ -386,97 +329,109 @@ act wait_listening {  ; the log PO says the node listens (within 10 s)
   pause 200
 }
 
-; ---- the store's sources ----
-act src_path {  ; PP: WK/store/<name xv>.<T>
-  shares nsb xv
-  do sb0  do sbw
-  text F3 "store/"  walk j from 0 to #F3 { SB[nsb + j] = F3[j] }  nsb += #F3
-  do sbx
-  SB[nsb] = 46
-  nsb += 1
-  do sbt  do to_pp
-}
-act in_dir_path {  ; PQ: WK/<T2, in STP>/<name xv>.<T>
-  shares nsb xv
-  do sb0  do sbw
-  walk j from 0 to #STP { SB[nsb + j] = STP[j] }
-  nsb += #STP
-  SB[nsb] = 47
-  nsb += 1
-  do sbx
-  SB[nsb] = 46
-  nsb += 1
-  do sbt  do to_pq
-}
-act fill {  ; the store's sources fa .. fb (from 1, as sed -n fa,fbp) copied, text and counts, into WK/<STP>
-  shares fa fb nnames nsb xv
-  do sb0  do sbw
-  walk j from 0 to #STP { SB[nsb + j] = STP[j] }
-  nsb += #STP
-  do to_pp
-  dir path PP
-  walk i from fa - 1 to fb {
-    when i < nnames {
-      xv = NMS[i]
-      text T "cnt"  do src_path  do in_dir_path  do copy_pq
-      text T "txt"  do src_path  do in_dir_path  do copy_pq
+; ---- the repository's texts, and stores of them ----
+act gather {  ; FLT: every text of the repository (its .b files, here and in cc, as and tests, and its .md), each a
+  ; path and a 0, FLO where each begins (nfl of them)
+  shares ei es nen nfl nsb
+  make FLT 65536
+  make FLO 1024
+  nfl = 0
+  nft = 0
+  walk d0 from 0 to 4 {
+    when d0 == 0 { text STP "." } else when d0 == 1 { text STP "cc" } else when d0 == 2 { text STP "as" } else { text STP "tests" }
+    make PP #STP + 1
+    walk j from 0 to #STP { PP[j] = STP[j] }
+    PP[#STP] = 0
+    do lsdir
+    walk ei from 0 to nen {
+      text T ".b"  do ends_t  ok = es
+      when d0 == 0 { text T ".md"  do ends_t  ok = ok | es }
+      when ok == 1 and END[ei] == 0 {
+        FLO[nfl] = nft
+        nfl += 1
+        when d0 > 0 { walk j from 0 to #STP { FLT[nft + j] = STP[j] }  nft += #STP  FLT[nft] = 47  nft += 1 }
+        walk j from 0 to ENL[ei] { FLT[nft + j] = EN[ENO[ei] + j] }
+        nft += ENL[ei]
+        FLT[nft] = 0
+        nft += 1
+      }
     }
   }
 }
-act held_args {  ; the store's sources ha .. hb as arguments: each one's counts and text; or, ha 0, the empty source
-  shares ha hb nsb xv
-  when ha == 0 {
-    text T "empty.cnt"  do arg_w
-    text T "empty"  do arg_w
-  } else {
-    walk i from ha - 1 to hb {
-      xv = NMS[i]
-      text T "cnt"  do src_path  do arg_pp
-      text T "txt"  do src_path  do arg_pp
-    }
-  }
+act arg_fl {  ; an argument: the repository's text fi
+  shares fi nsb
+  q = FLO[fi]
+  walk { close when FLT[q] == 0  SB[nsb] = FLT[q]  nsb += 1  q += 1 }
+  do sbz
 }
-act line_of {  ; ln: the line of F1 that begins with T (1 from the first; 0 if none)
-  shares fat ffrom ln
-  ln = 0
-  ffrom = 0
-  walk {
-    do find
-    close when fat >= #F1
-    when fat == 0 or F1[fat - 1] == 10 { close }
-    ffrom = fat + 1
-  }
-  when fat < #F1 {
-    ln = 1
-    walk j from 0 to fat { when F1[j] == 10 { ln += 1 } }
-  }
+act put_range {  ; the node's store WK/<STP> holds the texts fa .. fb - 1 (and WK/edited, when pe is 1)
+  shares fa fb fi nsb pe st
+  do sb0  text T "node"  do arg_w
+  make T #STP  walk j from 0 to #STP { T[j] = STP[j] }  do arg_w
+  text T "put"  do arg_t
+  walk f from fa to fb { fi = f  do arg_fl }
+  when pe == 1 { text T "edited"  do arg_w }
+  text T "o.put"  do wpath_o  do go
+  when st != 0 { text T "a node did not take texts"  do bad }
 }
-act name12 {  ; T: the first 12 hex digits of xv
-  shares xv
-  make T 12
-  walk j from 0 to 12 {
-    d = (xv >> (60 - 4 * j)) & 15
-    when d < 10 { T[j] = 48 + d } else { T[j] = 87 + d }
-  }
-}
-act count_file {  ; xv: the name count gives the file PP, its counts written to WK/T
-  shares nsb st xv
-  make F4 #T
-  walk j from 0 to #T { F4[j] = T[j] }
-  do sb0
-  text T "count"  do arg_w
-  do arg_pp
-  make T #F4
-  walk j from 0 to #F4 { T[j] = F4[j] }
-  do arg_w
-  text T "o.name"  do wpath_o
-  do go
-  when st != 0 { text T "count failed"  do bad }
+act look {  ; what the store WK/<STP> holds, said by the node: lhn texts, its state lst (in F1)
+  shares fat ffrom lhn lst nsb st xq xv
+  do sb0  text T "node"  do arg_w
+  make T #STP  walk j from 0 to #STP { T[j] = STP[j] }  do arg_w
+  text T "look"  do arg_t
+  text T "o.look"  do wpath_o  do go
   take F1 from path PO
-  xv = 0
-  walk j from 0 to 16 {
-    c = F1[j]
-    when c >= 97 { xv = (xv << 4) | (c - 87) } else { xv = (xv << 4) | (c - 48) }
+  ; the number on the line that says " texts held"
+  text T " texts held"  ffrom = 0  do find
+  q = fat
+  walk { close when q == 0  close when F1[q - 1] < 48 or F1[q - 1] > 57  q -= 1 }
+  v = 0
+  walk j from q to fat { v = v * 10 + F1[j] - 48 }
+  lhn = v
+  do last_state
+  lst = xv
+}
+act meet_pair {  ; a node of WK/<STP> listening at mport while one of WK/<F4> reaches it: l.log, r.log
+  shares lid lst mport nsb st sv
+  do sb0  text T "node"  do arg_w
+  make T #STP  walk j from 0 to #STP { T[j] = STP[j] }  do arg_w
+  text T "listen"  do arg_t  sv = mport  do sbn  do sbz  text T "3"  do arg_t
+  text T "l.log"  do wpath_o  do to_cm
+  make F2 0
+  give F2 0 to path PO
+  start lid from CM to path PO
+  do wait_listening
+  do sb0  text T "node"  do arg_w
+  make T #F4  walk j from 0 to #F4 { T[j] = F4[j] }  do arg_w
+  text T "reach"  do arg_t  text T "127.0.0.1"  do arg_t  sv = mport  do sbn  do sbz
+  text T "r.log"  do wpath_o  do go
+  wait lst for lid
+}
+act same_dirs {  ; sm: every text in WK/<STP> is in WK/<F4>, the same bytes, and they hold as many
+  shares ei es nen nsb sm
+  local n0 n1
+  do sb0  do sbw  walk j from 0 to #STP { SB[nsb + j] = STP[j] }  nsb += #STP  do to_pp
+  do lsdir
+  make FL2 #EN
+  walk j from 0 to #EN { FL2[j] = EN[j] }
+  make HS2 2 * nen + 2
+  walk ei from 0 to nen { HS2[2 * ei] = ENO[ei]  HS2[2 * ei + 1] = ENL[ei] }
+  n0 = nen
+  do sb0  do sbw  walk j from 0 to #F4 { SB[nsb + j] = F4[j] }  nsb += #F4  do to_pp
+  do lsdir
+  n1 = nen
+  sm = 1
+  when n0 != n1 { sm = 0 }
+  walk e2 from 0 to n0 {
+    close when sm == 0
+    do sb0  do sbw  walk j from 0 to #STP { SB[nsb + j] = STP[j] }  nsb += #STP  SB[nsb] = 47  nsb += 1
+    walk j from 0 to HS2[2 * e2 + 1] { SB[nsb + j] = FL2[HS2[2 * e2] + j] }  nsb += HS2[2 * e2 + 1]
+    do to_pp
+    make PQ 0
+    do sb0  do sbw  walk j from 0 to #F4 { SB[nsb + j] = F4[j] }  nsb += #F4  SB[nsb] = 47  nsb += 1
+    walk j from 0 to HS2[2 * e2 + 1] { SB[nsb + j] = FL2[HS2[2 * e2] + j] }  nsb += HS2[2 * e2 + 1]
+    do to_pq
+    do same_pq
   }
 }
 
@@ -549,8 +504,126 @@ text T "tests/under"  do build
 do sb0  text T "under"  do arg_w  text T "under.out"  do wpath_o  do go
 text T "under.out"  do wpath  text T "tests/under.expected"  do lit_pq  do same_pq
 when sm == 0 { text T "under.b: B on Linux (sys, @, view) not as it must be"  do bad }
+text T "tests/once"  do build
+do sb0  text T "once"  do arg_w  text T "once.out"  do wpath_o  do go
+text T "once.out"  do wpath  text T "tests/once.expected"  do lit_pq  do same_pq
+when sm == 0 { text T "once.b: a file used again was not taken once"  do bad }
+text T "tests/own"  do build
+do sb0  text T "own"  do arg_w  text T "own.txt"  do arg_w  text T "own.out"  do wpath_o  do go
+text T "own.out"  do wpath  text T "tests/own.expected"  do lit_pq  do same_pq
+when sm == 0 { text T "own.b: a whole taken from a file changed with the file"  do bad }
 say "B on Linux: a call to the system, a whole's address, a view of any memory, as tests/under.expected says\n"
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
+
+; ==== 3. a store of the repository's own texts ====
+text T "node"  do build
+text T "tests/rem"  do build
+do gather
+text STP "st"  fa = 0  fb = nfl  pe = 0  do put_range
+do look  n_all = lhn  s_all = lst
+do look
+when lhn != n_all or lst != s_all { text T "a store said two states of the same texts"  do bad }
+when n_all == 0 or n_all > nfl { text T "a store does not hold the texts put in it"  do bad }
+; a file whose text does not give its name: not held
+text T "st"  do wpath  do lsdir
+ei = 0
+do sb0  do sbw  text T "st/"  do sbt  do sbe  do to_pp
+take KT0 from path PP
+make F2 #KT0 + 1
+walk j from 0 to #KT0 { F2[j] = KT0[j] }
+F2[#KT0] = 120
+give F2 #F2 to path PP
+do look
+when lhn != n_all - 1 { text T "a text that does not give its name was held"  do bad }
+give KT0 #KT0 to path PP
+do look
+when lhn != n_all or lst != s_all { text T "the store did not hold its text again"  do bad }
+say "a store of the repository's texts: ", n_all, " texts, each named by where its symbols stand, the same twice; one altered, not held\n"
+
+; ==== 4. remainders ====
+; an edited text: a held text with a line in 40 changed
+text T "cc/stmt.b"  do lit_pp  take F1 from path PP
+make F2 #F1 + #F1 / 4 + 64
+ne = 0
+nr = 1
+ls0 = 0
+walk q from 0 to #F1 + 1 {
+  when q == #F1 or F1[q] == 10 {
+    when q < #F1 or q > ls0 {
+      when nr % 40 == 7 { text T "-- changed --"  walk j from 0 to #T { F2[ne + j] = T[j] }  ne += #T }
+      else { walk j from ls0 to q { F2[ne + j - ls0] = F1[j] }  ne += q - ls0 }
+      F2[ne] = 10
+      ne += 1
+    }
+    nr += 1
+    ls0 = q + 1
+  }
+}
+text T "edited"  do wpath  give F2 ne to path PP
+do sb0  text T "rem"  do arg_w  text T "st"  do arg_w  text T "edited"  do arg_w
+text T "o.rem"  do wpath_o  do go
+take F1 from path PO
+; "N texts, each against the others: N came back whole"
+v1 = 0  q = 0
+walk { close when F1[q] < 48 or F1[q] > 57  v1 = v1 * 10 + F1[q] - 48  q += 1 }
+text T "the others: "  do has
+v2 = 0
+when hs == 1 { q = fat + 12  walk { close when F1[q] < 48 or F1[q] > 57  v2 = v2 * 10 + F1[q] - 48  q += 1 } }
+text T "came back whole: 1"  do has
+when v1 != n_all or v2 != n_all or hs == 0 { say raw F1 #F1  text T "a text did not come back whole from its remainder"  do bad }
+say "remainders: every text against all the others, made again from its remainder alone, whole and giving its name; "
+say raw F1 #F1
+; ==== 5. two nodes meeting ====
+text STP "n1"  fa = 0  fb = 2 * nfl / 3  pe = 0  do put_range
+text STP "n2"  fa = nfl / 3  fb = nfl  pe = 1  do put_range
+; a text under a name it does not give, in n1: never given
+text T "n1/0123456789abcdef.txt"  do wpath  text T "edited"  do wpath_q
+take F1 from path PQ
+give F1 #F1 to path PP
+random F3 2
+port = 20000 + ((F3[0] << 8) | F3[1]) % 20000
+text STP "n1"  text F4 "n2"  mport = port  do meet_pair
+text T "l.log"  do wpath  take F1 from path PP  do last_state  sa = xv
+text T "r.log"  do wpath  take F1 from path PP  do last_state  sb2 = xv
+when sa == 0 or sa != sb2 { text T "the two nodes did not reach one state"  do bad }
+text T "l.log"  do wpath  take F1 from path PP
+text T "not held: 0123456789abcdef.txt"  do has
+when hs == 0 { text T "a text under a name it does not give was held"  do bad }
+text T "n1/0123456789abcdef.txt"  do wpath  drop path PP
+text STP "n1"  do look  l1 = lhn  s1 = lst
+text STP "n2"  do look
+when lhn != l1 or lst != s1 or s1 != sa or l1 != n_all + 1 { text T "the stores do not hold everything both held"  do bad }
+text STP "n1"  text F4 "n2"  do same_dirs
+when sm == 0 { text T "two stores in one state hold different texts"  do bad }
+say "two nodes met: one state ", hex sa 16, ", each holding all ", l1, " texts, the same bytes; a text under another name not held, not given\n"
+
+; ==== 6. one node listening, several arriving ====
+text STP "m1"  fa = 0  fb = nfl / 3  pe = 0  do put_range
+text STP "m2"  fa = nfl / 3  fb = 2 * nfl / 3  pe = 0  do put_range
+text STP "m3"  fa = 2 * nfl / 3  fb = nfl  pe = 0  do put_range
+do sb0  text T "node"  do arg_w  text T "m1"  do arg_w  text T "listen"  do arg_t  sv = port + 1  do sbn  do sbz  text T "3"  do arg_t
+text T "l.log"  do wpath_o  do to_cm
+make F2 0
+give F2 0 to path PO
+start lid from CM to path PO
+do wait_listening
+walk a from 0 to 4 {
+  do sb0  text T "node"  do arg_w
+  when a % 2 == 0 { text T "m2" } else { text T "m3" }
+  do arg_w  text T "reach"  do arg_t  text T "127.0.0.1"  do arg_t  sv = port + 1  do sbn  do sbz
+  text T "o.log"  do wpath_o  do go
+}
+wait lst for lid
+text T "l.log"  do wpath  take F1 from path PP
+text T "met:"  do count_in
+when cnt != 4 { say raw F1 #F1  text T "the listener did not meet all four arrivals"  do bad }
+text T "the meeting changed nothing: stops listening"  do has
+when hs == 0 { text T "the listener did not stop when nothing changed"  do bad }
+text STP "m1"  do look  l1 = lhn  s1 = lst
+text STP "m2"  do look  l2 = lhn  s2 = lst
+text STP "m3"  do look
+when l1 != n_all or l2 != n_all or lhn != n_all or s1 != s2 or s2 != lst { text T "the stores do not hold everything"  do bad }
+say "one node listening met four arrivals in turn, stopped when a meeting changed nothing; every store holds all ", n_all, " texts, in one state\n"
 
 ; ==== the work, gone ====
 do sb0  do sbw  nsb -= 1  do to_pp
