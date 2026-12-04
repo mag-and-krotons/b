@@ -2,7 +2,8 @@
 # self.sh: B checked by itself, with nothing but this repository and python3 (only to start B from nothing).
 #   1. B from nothing: bcc.py and bas.py (stage 0) build the compiler and the assembler; those rebuild themselves
 #      twice; the last two builds, and bin/, must be the same bytes.
-#   2. The language: first.b (every act once), names.b (an act's names are its own), names_bad.b (refused).
+#   2. The language: first.b (every act once), names.b (an act's names are its own), names_bad.b (refused); the
+#      structure (band.b): every closing found by walking, as tests/band.expected says.
 #   3. A store made of this repository's own texts: each counted twice, the same bytes and name both times.
 #   4. Every reading, 1 to 8: messages carried and read back exactly, alone, against one source, against several,
 #      a source's own text edited (so following meets and loses its place).
@@ -44,6 +45,10 @@ sh "$here/build.sh" "$here/tests/names.b" "$w/names"
 diff "$here/tests/names.expected" "$w/names.out" > /dev/null || fail "names.b"
 if "$here/bin/bcc" "$here/tests/names_bad.b" "$w/nb.s" > /dev/null 2>&1; then fail "names_bad.b: a late share was not refused"; fi
 echo "the language: every act once as it must be; an act's names are its own; a late share refused"
+sh "$here/build.sh" "$here/tests/band.b" "$w/band"
+"$w/band" > "$w/band.out"
+diff "$here/tests/band.expected" "$w/band.out" > /dev/null || fail "band.b: the structure does not close as it must"
+echo "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel"
 
 # ---- 3. a store of this repository's own texts ----
 for p in count send receive ssend sreceive send2 receive2 send3 receive3 send4 receive4 send5 receive5 send6 receive6 \

@@ -305,6 +305,14 @@ only built the same way belongs below. The sender reads both and keeps the small
 as marked. The sender chooses from the structure before reading: within when at least 1 in 16 of the message's
 12-symbol closures stand in a held text. On the frozen corpus, the same bytes as reading 7, in the same time.
 
+## The structure (`band.b`)
+
+B's own acts for the structure: a position is a place (n mod 3) and a quarter (n mod 4), closing together at 12; a
+twist is a twelfth of a turn, held exactly in whole numbers (zeta^4 = zeta^2 - 1), whose third carries the place and
+whose quarter carries the quarter; taking away is adding the rest of the lap; a walk turns each step by its own twist
+and what does not come back is its remainder. `tests/band.b` finds every closing by walking: the band and the twist
+home first at 12, a steady walk back after 12 steps and no sooner, a walk cancelled by the same walk half a lap on.
+
 ## The plan
 
 `PLAN.md`: where B stands, what decides whether it lasts, and the phases (a frozen corpus and the reader's benchmark,
