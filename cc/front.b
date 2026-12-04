@@ -312,7 +312,7 @@ act lex {
       else when c == 60 { k = 23 } else when c == 62 { k = 25 } else when c == 61 { k = 30 } else when c == 126 { k = 40 }
       else when c == 40 { k = 41 } else when c == 41 { k = 42 } else when c == 91 { k = 43 } else when c == 93 { k = 44 }
       else when c == 123 { k = 45 } else when c == 125 { k = 46 } else when c == 44 { k = 47 } else when c == 46 { k = 48 }
-      else when c == 35 { k = 49 }
+      else when c == 35 { k = 49 } else when c == 64 { k = 50 }
       else { say "line ", line0, ": cannot read that\n"  end 1 }
     }
     TK[nt] = 5  TV[nt] = k  nt += 1
@@ -333,7 +333,7 @@ act hexval {
 ; the keywords are the first names: their number is their keyword
 act keywords {
   shares ibn nkw nsym
-  text KWT "whole act walk from to by when else close next take make give say do end swap hex arg and or not args path secret list name random merge meet reach listen for pass hear part text raw local runnable shares drop run start wait pause dir "
+  text KWT "whole act walk from to by when else close next take make give say do end swap hex arg and or not args path secret list name random merge meet reach listen for pass hear part text raw local runnable shares drop run start wait pause dir view sys "
   st0 = 0
   walk q from 0 to #KWT {
     when KWT[q] == 32 {

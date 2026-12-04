@@ -16,12 +16,12 @@ do parse_start
 do parse_all
 nb = 0
 walk f from 0 to nfn { when FNB[f] != 0 { nb += 1 } }
-say npt, " tokens: ", nfn, " functions (", nb, " with bodies), ", ngv, " globals, ", nst, " structs, ", nn, " nodes\n"
+say npt, " tokens: ", nfn, " functions (", nb, " with bodies), ", ngv, " globals, ", nst, " structs, ", knn, " nodes\n"
 ; every struct named by a typedef or a tag: its size, alignment, and each field's offset
 walk i from 0 to nsy + nst {
   st = 0
   t = 0
-  when i < nsy { when SYK[i] == 4 and TYK[SYT[i]] == 14 { st = SYT[i]  t = SYTK[i] } }
+  when i < nsy { when SYK[i] == 4 and TYK[SYTY[i]] == 14 { st = SYTY[i]  t = SYTK[i] } }
   when i >= nsy { when STT[i - nsy] != 0 { st = STG[i - nsy]  t = STT[i - nsy] } }
   when st != 0 {
     make CTX TKL[t]
@@ -44,7 +44,7 @@ when args > 3 {
     t = SYTK[i]
     make CTX TKL[t]
     walk j from 0 to TKL[t] { CTX[j] = SRCT[TKO[t] + j] }
-    say raw CTX TKL[t], ":", SYK[i], ":", TYK[SYT[i]], " "
+    say raw CTX TKL[t], ":", SYK[i], ":", TYK[SYTY[i]], " "
   }
   say "\n"
 }

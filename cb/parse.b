@@ -43,7 +43,7 @@ whole TGT u32
 whole SYH u64       ; names in scope: hash, token, kind (1 global, 2 local, 3 function, 4 typedef), type, value
 whole SYTK u32
 whole SYK u8
-whole SYT u32
+whole SYTY u32
 whole SYV u64
 whole SCS u32       ; scopes: where each began
 whole GVS u32       ; globals: symbol, initializer, defined here
@@ -54,20 +54,20 @@ whole FNB u32
 whole FNF u64
 whole FNP u32
 whole FNPC u32
-whole NK u8         ; the tree
-whole N1 u32
-whole N2 u32
-whole N3 u32
-whole N4 u32
-whole NT u32
-whole NX u64
-whole NTK u32
+whole EK u8         ; the tree
+whole E1 u32
+whole E2 u32
+whole E3 u32
+whole E4 u32
+whole ET u32
+whole EX u64
+whole ETK u32
 whole LS u32        ; lists, and the stack they are gathered on
 whole LT u32
 whole CTX u8        ; a message's text
 
 act parse_start {
-  shares kc nfd nfn ngv nkh nls nlt nn npar npt nsc nst nsy ntg nty ta th
+  shares kc nfd nfn ngv nkh nls nlt knn npar npt nsc nst nsy ntg nty ta th
   make TC npt + 1
   make KH 1024
   make KV 1024
@@ -77,15 +77,15 @@ act parse_start {
   make SFF 1024  make SFC 1024  make SCP 1024  make STG 1024  make STT 1024
   make FDTK 8192  make FDT 8192  make FDO 8192
   make TGH 1024  make TGT 1024
-  make SYH 65536  make SYTK 65536  make SYK 65536  make SYT 65536  make SYV 65536
+  make SYH 65536  make SYTK 65536  make SYK 65536  make SYTY 65536  make SYV 65536
   make SCS 1024
   make GVS 8192  make GVI 8192  make GVD 8192
   make FNS 4096  make FNB 4096  make FNF 4096  make FNP 4096  make FNPC 4096
-  make NK 1 << 20  make N1 1 << 20  make N2 1 << 20  make N3 1 << 20  make N4 1 << 20  make NT 1 << 20  make NX 1 << 20
-  make NTK 1 << 20
+  make EK 1 << 20  make E1 1 << 20  make E2 1 << 20  make E3 1 << 20  make E4 1 << 20  make ET 1 << 20  make EX 1 << 20
+  make ETK 1 << 20
   make LS 1 << 20
   make LT 1 << 16
-  nn = 1
+  knn = 1
   nls = 0
   nlt = 0
   nsy = 0
@@ -148,7 +148,7 @@ act kw_table {  ; the words of KWS, classes kc on
 }
 
 ; ---- errors ----
-act perr {  ; what could not be read, and where: the tokens around pp
+act cperr {  ; what could not be read, and where: the tokens around pp
   shares pp npt
   say "cb: cannot read the C here (class ", TC[pp], "): "
   walk i from pp to pp + 12 {
@@ -164,7 +164,7 @@ act perr {  ; what could not be read, and where: the tokens around pp
 }
 act want {  ; the token at pp is of class wc; past it
   shares pp wc
-  when TC[pp] != wc { do perr }
+  when TC[pp] != wc { do cperr }
   pp += 1
 }
 
@@ -204,9 +204,9 @@ act promote {  ; ty: char and short as int
   when TYK[ty] >= 2 and TYK[ty] <= 6 { ty = 7 }
 }
 act usual {  ; ty: the type ua and ub are both taken to (C's usual arithmetic conversions)
-  shares ty ua ub
+  shares ty ua kub
   ty = ua  do promote  a = ty
-  ty = ub  do promote  b = ty
+  ty = kub  do promote  b = ty
   when a == 11 or b == 11 { ty = 11 }
   else when a == 10 or b == 10 { ty = 10 }
   else when a == 9 or b == 9 { ty = 9 }
@@ -231,7 +231,7 @@ act sym_find {  ; sf: the name at token ta, innermost first (+1), 0 if none
 act sym_add {  ; a name: token ta, kind sk, type sty, value sv
   shares nsy sk sty sv ta th
   do tok_hash
-  SYH[nsy] = th  SYTK[nsy] = ta  SYK[nsy] = sk  SYT[nsy] = sty  SYV[nsy] = sv
+  SYH[nsy] = th  SYTK[nsy] = ta  SYK[nsy] = sk  SYTY[nsy] = sty  SYV[nsy] = sv
   nsy += 1
 }
 act is_typename {  ; yt: the token at pp begins a type
@@ -249,23 +249,23 @@ act is_typename {  ; yt: the token at pp begins a type
 
 ; ---- nodes ----
 act node {  ; rn: a node of kind nk, fields n1 .. n4, type nt, at token pp
-  shares n1 n2 n3 n4 nk nn nt pp rn
-  rn = nn
-  NK[rn] = nk  N1[rn] = n1  N2[rn] = n2  N3[rn] = n3  N4[rn] = n4  NT[rn] = nt  NTK[rn] = pp  NX[rn] = 0
-  nn += 1
+  shares n1 n2 n3 n4 nk knn knt pp krn
+  krn = knn
+  EK[krn] = nk  E1[krn] = n1  E2[krn] = n2  E3[krn] = n3  E4[krn] = n4  ET[krn] = knt  ETK[krn] = pp  EX[krn] = 0
+  knn += 1
   n1 = 0  n2 = 0  n3 = 0  n4 = 0
 }
 act list_end {  ; the items gathered since lfrom: into LS (lstart, lcount)
-  shares lcount lfrom lstart nls nlt
+  shares klcount klfrom lstart nls nlt
   lstart = nls
-  lcount = nlt - lfrom
-  walk j from lfrom to nlt { LS[nls] = LT[j]  nls += 1 }
-  nlt = lfrom
+  klcount = nlt - klfrom
+  walk j from klfrom to nlt { LS[nls] = LT[j]  nls += 1 }
+  nlt = klfrom
 }
 
 ; ---- constants ----
 act num_value {  ; rn: a number node for the number token at pp (an integer; a double is node 19)
-  shares n1 nk nn nt pp rn
+  shares n1 nk knn knt pp krn
   t = PT[pp]
   o = TKO[t]
   l = TKL[t]
@@ -274,7 +274,7 @@ act num_value {  ; rn: a number node for the number token at pp (an integer; a d
   when l > 1 and SRCT[o] == 48 and (SRCT[o + 1] == 120 or SRCT[o + 1] == 88) { hx0 = 1 }
   when hx0 == 0 { walk j from 0 to l { c = SRCT[o + j]  when c == 46 or c == 101 or c == 69 { isf = 1 } } }
   when isf == 1 {
-    n1 = pp  nk = 19  nt = 11  do node
+    n1 = pp  nk = 19  knt = 11  do node
   } else {
     v = 0
     q = o
@@ -303,8 +303,8 @@ act num_value {  ; rn: a number node for the number token at pp (an integer; a d
     when ty == 7 and v > 0x7fffffff { when hx0 != 0 and v <= 0xffffffff { ty = 8 } else { ty = 9 } }
     when ty == 8 and v > 0xffffffff { ty = 10 }
     when ty == 9 and v > 0x7fffffffffffffff { ty = 10 }
-    nk = 1  nt = ty  do node
-    NX[rn] = v
+    nk = 1  knt = ty  do node
+    EX[krn] = v
   }
 }
 act char_value {  ; cv: the value of the character token at pp
@@ -325,15 +325,15 @@ act ceval {  ; cv: the value of the constant expression ce
   shares ce cv
   local e a b k o
   e = ce
-  k = NK[e]
+  k = EK[e]
   cv = 0
-  when k == 1 { cv = NX[e] }
-  when k == 13 { ce = N1[e]  do ceval }
-  when k == 8 { ce = N1[e]  do ceval  when N2[e] == 1 { cv = 0 - cv } else when N2[e] == 2 { cv = ~cv } else when N2[e] == 3 { cv = cv == 0 } }
+  when k == 1 { cv = EX[e] }
+  when k == 13 { ce = E1[e]  do ceval }
+  when k == 8 { ce = E1[e]  do ceval  when E2[e] == 1 { cv = 0 - cv } else when E2[e] == 2 { cv = ~cv } else when E2[e] == 3 { cv = cv == 0 } }
   when k == 9 {
-    ce = N1[e]  do ceval  a = cv
-    ce = N2[e]  do ceval  b = cv
-    o = N3[e]
+    ce = E1[e]  do ceval  a = cv
+    ce = E2[e]  do ceval  b = cv
+    o = E3[e]
     when o == 113 { cv = a * b } else when o == 118 { cv = a / b } else when o == 119 { cv = a % b }
     else when o == 114 { cv = a + b } else when o == 115 { cv = a - b }
     else when o == 120 { cv = a << b } else when o == 121 { cv = a >> b }
@@ -342,68 +342,68 @@ act ceval {  ; cv: the value of the constant expression ce
 }
 
 ; ---- expressions ----
-act e_primary {
-  shares cv n1 n2 nk nn nt nty pp rn rt sf ta tb teq th wc
+act ex_primary {
+  shares cv n1 n2 nk knn knt nty pp krn rt sf ta tb teq th wc
   local c t0 s
   c = TC[pp]
   when c == 200 { do num_value  pp += 1 }
-  else when c == 202 { do char_value  nk = 1  nt = 7  do node  NX[rn] = cv  pp += 1 }
+  else when c == 202 { do char_value  nk = 1  knt = 7  do node  EX[krn] = cv  pp += 1 }
   else when c == 201 {
     t0 = pp
     walk { close when TC[pp] != 201  pp += 1 }
     ; its type: char[the bytes + 1]; the bytes are counted where it is written out
     tb = 2  do ty_ptr
-    n1 = t0  n2 = pp - t0  nk = 2  nt = rt  do node
+    n1 = t0  n2 = pp - t0  nk = 2  knt = rt  do node
   } else when c == 0 {
     ta = PT[pp]
     do sym_find
-    when sf == 0 { do perr }
+    when sf == 0 { do cperr }
     s = sf - 1
-    n1 = s  nk = 3  nt = SYT[s]  do node
+    n1 = s  nk = 3  knt = SYTY[s]  do node
     pp += 1
   } else when c == 100 {
     pp += 1
-    do e_expr
+    do ex_expr
     wc = 101  do want
-  } else { do perr }
+  } else { do cperr }
 }
 
-act e_postfix {
-  shares lcount lfrom lstart n1 n2 n3 nk nlt nn nt nty pp rn rt ta tb teq th ty wc
+act ex_postfix {
+  shares klcount klfrom lstart n1 n2 n3 nk nlt knn knt nty pp krn rt ta tb teq th ty wc
   local a c f s i b0 lf0
-  do e_primary
-  a = rn
+  do ex_primary
+  a = krn
   walk {
     c = TC[pp]
     when c == 102 {
       ; a[i]: what a points to (or i, written i[a])
       pp += 1
-      do e_expr
-      i = rn
+      do ex_expr
+      i = krn
       wc = 103  do want
-      ty = NT[a]  do decay
-      when TYK[ty] != 12 { ty = NT[i]  do decay }
-      n1 = a  n2 = i  nk = 7  nt = TYB[ty]  do node
-      a = rn
+      ty = ET[a]  do decay
+      when TYK[ty] != 12 { ty = ET[i]  do decay }
+      n1 = a  n2 = i  nk = 7  knt = TYB[ty]  do node
+      a = krn
     } else when c == 100 {
       pp += 1
       lf0 = nlt
       walk {
         close when TC[pp] == 101
-        do e_assign
-        LT[nlt] = rn
+        do ex_assign
+        LT[nlt] = krn
         nlt += 1
         when TC[pp] == 107 { pp += 1 }
       }
       pp += 1
-      lfrom = lf0  do list_end
-      ty = NT[a]
+      klfrom = lf0  do list_end
+      ty = ET[a]
       when TYK[ty] == 12 { ty = TYB[ty] }
-      n1 = a  n2 = lstart  n3 = lcount  nk = 4  nt = TYB[ty]  do node
-      a = rn
+      n1 = a  n2 = lstart  n3 = klcount  nk = 4  knt = TYB[ty]  do node
+      a = krn
     } else when c == 108 or c == 109 {
       pp += 1
-      ty = NT[a]
+      ty = ET[a]
       when c == 109 { ty = TYB[ty] }
       s = TYN[ty]
       f = 0
@@ -413,22 +413,22 @@ act e_postfix {
         do tok_same
         when teq == 1 { f = j + 1  close }
       }
-      when f == 0 { do perr }
+      when f == 0 { do cperr }
       pp += 1
       n1 = a  n2 = f - 1
       when c == 108 { nk = 5 } else { nk = 6 }
-      nt = FDT[f - 1]
+      knt = FDT[f - 1]
       do node
-      a = rn
+      a = krn
     } else when c == 110 or c == 111 {
       pp += 1
       n1 = a
       when c == 110 { n2 = 1 } else { n2 = 0xffffffff }
-      nk = 18  nt = NT[a]  do node
-      a = rn
+      nk = 18  knt = ET[a]  do node
+      a = krn
     } else { close }
   }
-  rn = a
+  krn = a
 }
 
 act type_name {  ; rt: a type written in a cast or sizeof (a declaration with no name)
@@ -438,38 +438,38 @@ act type_name {  ; rt: a type written in a cast or sizeof (a declaration with no
   do declarator
 }
 
-act e_unary {
-  shares bty cv dname n1 n2 nk nn nt nty pp rn rt sf sto ta tb teq th ty wc yt
+act ex_unary {
+  shares bty cv dname n1 n2 nk knn knt nty pp krn rt sf sto ta tb teq th ty wc yt
   local c a t1
   c = TC[pp]
   when c == 110 or c == 111 {
     pp += 1
-    do e_unary
-    n1 = rn
+    do ex_unary
+    n1 = krn
     when c == 110 { n2 = 1 } else { n2 = 0xffffffff }
-    nk = 17  nt = NT[rn]  do node
+    nk = 17  knt = ET[krn]  do node
   } else when c == 112 {
     pp += 1
-    do e_unary
-    a = rn
-    tb = NT[a]  do ty_ptr
-    n1 = a  nk = 15  nt = rt  do node
+    do ex_unary
+    a = krn
+    tb = ET[a]  do ty_ptr
+    n1 = a  nk = 15  knt = rt  do node
   } else when c == 113 {
     pp += 1
-    do e_unary
-    a = rn
-    ty = NT[a]  do decay
-    n1 = a  nk = 16  nt = TYB[ty]  do node
+    do ex_unary
+    a = krn
+    ty = ET[a]  do decay
+    n1 = a  nk = 16  knt = TYB[ty]  do node
   } else when c == 114 or c == 115 or c == 116 or c == 117 {
     pp += 1
-    do e_unary
-    a = rn
-    ty = NT[a]
+    do ex_unary
+    a = krn
+    ty = ET[a]
     when c != 117 { do promote }
     when c == 117 { ty = 7 }
     n1 = a
     when c == 115 { n2 = 1 } else when c == 116 { n2 = 2 } else when c == 117 { n2 = 3 } else { n2 = 4 }
-    nk = 8  nt = ty  do node
+    nk = 8  knt = ty  do node
   } else when c == 27 {
     ; sizeof (a type) or sizeof an expression: its size, as a number
     pp += 1
@@ -480,12 +480,12 @@ act e_unary {
       pp -= 1
       when yt == 1 { pp += 1  do type_name  t1 = rt  wc = 101  do want }
     }
-    when t1 == 0 { do e_unary  t1 = NT[rn]  when NK[rn] == 2 { t1 = 0 } }
-    nk = 1  nt = 10  do node
-    when t1 == 0 { NX[rn] = 0 } else { NX[rn] = TYS[t1] }
+    when t1 == 0 { do ex_unary  t1 = ET[krn]  when EK[krn] == 2 { t1 = 0 } }
+    nk = 1  knt = 10  do node
+    when t1 == 0 { EX[krn] = 0 } else { EX[krn] = TYS[t1] }
     when t1 == 0 {
       ; a string's size: its bytes and the 0 (sizeof "..." is not in the kernel)
-      do perr
+      do cperr
     }
   } else when c == 100 {
     pp += 1
@@ -494,13 +494,13 @@ act e_unary {
       do type_name
       t1 = rt
       wc = 101  do want
-      do e_unary
-      n1 = rn  nk = 13  nt = t1  do node
+      do ex_unary
+      n1 = krn  nk = 13  knt = t1  do node
     } else {
       pp -= 1
-      do e_postfix
+      do ex_postfix
     }
-  } else { do e_postfix }
+  } else { do ex_postfix }
 }
 
 act prec_of {  ; bp: how tightly binary operator class c binds (0: not one)
@@ -513,25 +513,25 @@ act prec_of {  ; bp: how tightly binary operator class c binds (0: not one)
 }
 
 act binary_type {  ; nt: the type of a op b (op the class c)
-  shares c n1 n2 nt nty rt tb ty ua ub
+  shares c n1 n2 knt nty rt tb ty ua kub
   local ta0 tb0
-  ty = NT[n1]  do decay  ta0 = ty
-  ty = NT[n2]  do decay  tb0 = ty
-  when c == 130 or c == 131 or (c >= 122 and c <= 127) { nt = 7 }
-  else when c == 120 or c == 121 { ty = ta0  do promote  nt = ty }
-  else when c == 114 and TYK[ta0] == 12 { nt = ta0 }
-  else when c == 114 and TYK[tb0] == 12 { nt = tb0 }
-  else when c == 115 and TYK[ta0] == 12 and TYK[tb0] == 12 { nt = 9 }
-  else when c == 115 and TYK[ta0] == 12 { nt = ta0 }
-  else { ua = ta0  ub = tb0  do usual  nt = ty }
+  ty = ET[n1]  do decay  ta0 = ty
+  ty = ET[n2]  do decay  tb0 = ty
+  when c == 130 or c == 131 or (c >= 122 and c <= 127) { knt = 7 }
+  else when c == 120 or c == 121 { ty = ta0  do promote  knt = ty }
+  else when c == 114 and TYK[ta0] == 12 { knt = ta0 }
+  else when c == 114 and TYK[tb0] == 12 { knt = tb0 }
+  else when c == 115 and TYK[ta0] == 12 and TYK[tb0] == 12 { knt = 9 }
+  else when c == 115 and TYK[ta0] == 12 { knt = ta0 }
+  else { ua = ta0  kub = tb0  do usual  knt = ty }
 }
 
-act e_binary {  ; operators binding at least as tightly as bmin
-  shares bmin bp c n1 n2 n3 nk nn nt nty pp rn rt tb ty ua ub
+act ex_binary {  ; operators binding at least as tightly as bmin
+  shares bmin bp c n1 n2 n3 nk knn knt nty pp krn rt tb ty ua kub
   local a b m op q
   m = bmin
-  do e_unary
-  a = rn
+  do ex_unary
+  a = krn
   walk {
     c = TC[pp]
     do prec_of
@@ -540,65 +540,65 @@ act e_binary {  ; operators binding at least as tightly as bmin
     q = bp
     pp += 1
     bmin = q + 1
-    do e_binary
-    b = rn
+    do ex_binary
+    b = krn
     c = op
     n1 = a  n2 = b
     do binary_type
     n1 = a  n2 = b  n3 = op  nk = 9  do node
-    a = rn
+    a = krn
   }
-  rn = a
+  krn = a
 }
 
-act e_cond {
-  shares bmin n1 n2 n3 nk nn nt nty pp rn rt tb ty ua ub wc
+act ex_cond {
+  shares bmin n1 n2 n3 nk knn knt nty pp krn rt tb ty ua kub wc
   local a b e t1 t2
   bmin = 1
-  do e_binary
-  a = rn
+  do ex_binary
+  a = krn
   when TC[pp] == 132 {
     pp += 1
-    do e_expr
-    b = rn
+    do ex_expr
+    b = krn
     wc = 133  do want
-    do e_cond
-    e = rn
-    ty = NT[b]  do decay  t1 = ty
-    ty = NT[e]  do decay  t2 = ty
-    when TYK[t1] == 12 { nt = t1 } else when TYK[t2] == 12 { nt = t2 } else when TYK[t1] == 1 { nt = 1 }
-    else { ua = t1  ub = t2  do usual  nt = ty }
+    do ex_cond
+    e = krn
+    ty = ET[b]  do decay  t1 = ty
+    ty = ET[e]  do decay  t2 = ty
+    when TYK[t1] == 12 { knt = t1 } else when TYK[t2] == 12 { knt = t2 } else when TYK[t1] == 1 { knt = 1 }
+    else { ua = t1  kub = t2  do usual  knt = ty }
     n1 = a  n2 = b  n3 = e  nk = 11  do node
-  } else { rn = a }
+  } else { krn = a }
 }
 
-act e_assign {
-  shares n1 n2 n3 nk nn nt pp rn
+act ex_assign {
+  shares n1 n2 n3 nk knn knt pp krn
   local a c op
-  do e_cond
-  a = rn
+  do ex_cond
+  a = krn
   c = TC[pp]
   when c >= 134 and c <= 144 {
     pp += 1
-    do e_assign
+    do ex_assign
     op = 0
     when c == 135 { op = 113 } else when c == 136 { op = 118 } else when c == 137 { op = 119 }
     else when c == 138 { op = 114 } else when c == 139 { op = 115 } else when c == 140 { op = 120 }
     else when c == 141 { op = 121 } else when c == 142 { op = 112 } else when c == 143 { op = 128 } else when c == 144 { op = 129 }
-    n1 = a  n2 = rn  n3 = op  nk = 10  nt = NT[a]  do node
+    n1 = a  n2 = krn  n3 = op  nk = 10  knt = ET[a]  do node
   }
 }
 
-act e_expr {
-  shares n1 n2 nk nn nt pp rn
+act ex_expr {
+  shares n1 n2 nk knn knt pp krn
   local a
-  do e_assign
+  do ex_assign
   walk {
     close when TC[pp] != 107
-    a = rn
+    a = krn
     pp += 1
-    do e_assign
-    n1 = a  n2 = rn  nk = 12  nt = NT[rn]  do node
+    do ex_assign
+    n1 = a  n2 = krn  nk = 12  knt = ET[krn]  do node
   }
 }
 
@@ -682,7 +682,7 @@ act decl_spec {  ; bty: the type the specifiers say; sto: 1 typedef, 2 static, 3
       do sym_find
       when sf == 0 { close }
       when SYK[sf - 1] != 4 { close }
-      tdef = SYT[sf - 1]
+      tdef = SYTY[sf - 1]
     } else { close }
     pp += 1
   }
@@ -729,7 +729,7 @@ act params {  ; rt: a function returning rt, its parameters from pp (at the toke
 }
 
 act declarator {  ; rt: the type, from rt (the base); dname: where its name is (0 if it has none)
-  shares bty ce cv dname nlt npar nty pp rn rt sto tb tn ty wc
+  shares bty ce cv dname nlt npar nty pp krn rt sto tb tn ty wc
   local inner after b dims d myname
   walk {
     close when TC[pp] != 113
@@ -757,7 +757,7 @@ act declarator {  ; rt: the type, from rt (the base); dname: where its name is (
     when TC[pp] == 102 {
       pp += 1
       tn = 0
-      when TC[pp] != 103 { do e_cond  ce = rn  do ceval  tn = cv }
+      when TC[pp] != 103 { do ex_cond  ce = krn  do ceval  tn = cv }
       wc = 103  do want
       LT[nlt] = tn
       nlt += 1
@@ -787,7 +787,7 @@ act declarator {  ; rt: the type, from rt (the base); dname: where its name is (
 
 ; ---- statements ----
 act init_list {  ; rn: an initializer: { ... } (nested), or an expression
-  shares lcount lfrom lstart n1 n2 nk nlt nn nt pp rn
+  shares klcount klfrom lstart n1 n2 nk nlt knn knt pp krn
   local lf0
   when TC[pp] == 104 {
     pp += 1
@@ -795,18 +795,18 @@ act init_list {  ; rn: an initializer: { ... } (nested), or an expression
     walk {
       close when TC[pp] == 105
       do init_list
-      LT[nlt] = rn
+      LT[nlt] = krn
       nlt += 1
       when TC[pp] == 107 { pp += 1 }
     }
     pp += 1
-    lfrom = lf0  do list_end
-    n1 = lstart  n2 = lcount  nk = 41  nt = 0  do node
-  } else { do e_assign }
+    klfrom = lf0  do list_end
+    n1 = lstart  n2 = klcount  nk = 41  knt = 0  do node
+  } else { do ex_assign }
 }
 
 act local_decl {  ; local declarations, from pp: each a node 39 onto LT (a name is in scope from its declarator on)
-  shares bty cv dname fo n1 n2 nk ngv nlt nsy nt pp rn rt sk sto sty sv ta th wc
+  shares bty cv dname fo n1 n2 nk ngv nlt nsy knt pp krn rt sk sto sty sv ta th wc
   local b0 st0 ini al sy g ty0
   do decl_spec
   b0 = bty
@@ -835,10 +835,10 @@ act local_decl {  ; local declarations, from pp: each a node 39 onto LT (a name 
     when TC[pp] == 134 {
       pp += 1
       do init_list
-      ini = rn
+      ini = krn
     }
     when TYK[ty0] == 13 and TYN[ty0] == 0 and ini != 0 {
-      when NK[ini] == 41 { TYN[ty0] = N2[ini] }
+      when EK[ini] == 41 { TYN[ty0] = E2[ini] }
       TYS[ty0] = TYS[TYB[ty0]] * TYN[ty0]
       when st0 == 0 {
         al = TYA[ty0]
@@ -850,8 +850,8 @@ act local_decl {  ; local declarations, from pp: each a node 39 onto LT (a name 
     }
     when g != 0 { GVI[g - 1] = ini }
     when sy != 0 {
-      n1 = sy - 1  n2 = ini  nk = 39  nt = ty0  do node
-      LT[nlt] = rn
+      n1 = sy - 1  n2 = ini  nk = 39  knt = ty0  do node
+      LT[nlt] = krn
       nlt += 1
     }
     close when TC[pp] != 107
@@ -861,7 +861,7 @@ act local_decl {  ; local declarations, from pp: each a node 39 onto LT (a name 
 }
 
 act block {  ; rn: { ... } (pp at {)
-  shares fo lcount lfrom lstart n1 n2 nk nlt nn nsc nsy nt pp rn wc yt
+  shares fo klcount klfrom lstart n1 n2 nk nlt knn nsc nsy knt pp krn wc yt
   local lf0
   pp += 1
   SCS[nsc] = nsy
@@ -872,45 +872,45 @@ act block {  ; rn: { ... } (pp at {)
     do is_typename
     when yt == 1 or TC[pp] == 1 or TC[pp] == 2 or TC[pp] == 3 { do local_decl } else {
       do statement
-      LT[nlt] = rn
+      LT[nlt] = krn
       nlt += 1
     }
   }
   pp += 1
   nsc -= 1
   nsy = SCS[nsc]
-  lfrom = lf0  do list_end
-  n1 = lstart  n2 = lcount  nk = 30  nt = 0  do node
+  klfrom = lf0  do list_end
+  n1 = lstart  n2 = klcount  nk = 30  knt = 0  do node
 }
 
 act statement {
-  shares fo lcount lfrom lstart n1 n2 n3 n4 nk nlt nn nsc nsy nt pp rn wc yt
+  shares fo klcount klfrom lstart n1 n2 n3 n4 nk nlt knn nsc nsy knt pp krn wc yt
   local c a b e d lf0
   c = TC[pp]
   when c == 104 { do block }
   else when c == 19 {
     pp += 1  wc = 100  do want
-    do e_expr  a = rn
+    do ex_expr  a = krn
     wc = 101  do want
-    do statement  b = rn
+    do statement  b = krn
     e = 0
-    when TC[pp] == 20 { pp += 1  do statement  e = rn }
-    n1 = a  n2 = b  n3 = e  nk = 32  nt = 0  do node
+    when TC[pp] == 20 { pp += 1  do statement  e = krn }
+    n1 = a  n2 = b  n3 = e  nk = 32  knt = 0  do node
   } else when c == 21 {
     pp += 1  wc = 100  do want
-    do e_expr  a = rn
+    do ex_expr  a = krn
     wc = 101  do want
     do statement
-    n1 = a  n2 = rn  nk = 33  nt = 0  do node
+    n1 = a  n2 = krn  nk = 33  knt = 0  do node
   } else when c == 23 {
     pp += 1
-    do statement  a = rn
-    when TC[pp] != 21 { do perr }
+    do statement  a = krn
+    when TC[pp] != 21 { do cperr }
     pp += 1  wc = 100  do want
-    do e_expr  b = rn
+    do ex_expr  b = krn
     wc = 101  do want
     wc = 106  do want
-    n1 = a  n2 = b  nk = 35  nt = 0  do node
+    n1 = a  n2 = b  nk = 35  knt = 0  do node
   } else when c == 22 {
     ; for: its own scope, for a declaration in it
     pp += 1  wc = 100  do want
@@ -921,45 +921,45 @@ act statement {
     when yt == 1 {
       lf0 = nlt
       do local_decl
-      lfrom = lf0  do list_end
-      n1 = lstart  n2 = lcount  nk = 30  nt = 0  do node
-      a = rn
+      klfrom = lf0  do list_end
+      n1 = lstart  n2 = klcount  nk = 30  knt = 0  do node
+      a = krn
     } else {
-      when TC[pp] != 106 { do e_expr  n1 = rn  nk = 31  nt = 0  do node  a = rn }
+      when TC[pp] != 106 { do ex_expr  n1 = krn  nk = 31  knt = 0  do node  a = krn }
       wc = 106  do want
     }
     b = 0
-    when TC[pp] != 106 { do e_expr  b = rn }
+    when TC[pp] != 106 { do ex_expr  b = krn }
     wc = 106  do want
     e = 0
-    when TC[pp] != 101 { do e_expr  e = rn }
+    when TC[pp] != 101 { do ex_expr  e = krn }
     wc = 101  do want
     do statement
-    d = rn
+    d = krn
     nsc -= 1
     nsy = SCS[nsc]
-    n1 = a  n2 = b  n3 = e  n4 = d  nk = 34  nt = 0  do node
+    n1 = a  n2 = b  n3 = e  n4 = d  nk = 34  knt = 0  do node
   } else when c == 24 {
     pp += 1
     a = 0
-    when TC[pp] != 106 { do e_expr  a = rn }
+    when TC[pp] != 106 { do ex_expr  a = krn }
     wc = 106  do want
-    n1 = a  nk = 36  nt = 0  do node
-  } else when c == 25 { pp += 1  wc = 106  do want  nk = 37  nt = 0  do node }
-  else when c == 26 { pp += 1  wc = 106  do want  nk = 38  nt = 0  do node }
-  else when c == 106 { pp += 1  nk = 40  nt = 0  do node }
+    n1 = a  nk = 36  knt = 0  do node
+  } else when c == 25 { pp += 1  wc = 106  do want  nk = 37  knt = 0  do node }
+  else when c == 26 { pp += 1  wc = 106  do want  nk = 38  knt = 0  do node }
+  else when c == 106 { pp += 1  nk = 40  knt = 0  do node }
   else {
-    do e_expr
-    n1 = rn
+    do ex_expr
+    n1 = krn
     wc = 106  do want
-    nk = 31  nt = 0  do node
+    nk = 31  knt = 0  do node
   }
 }
 
 ; ---- the program ----
 act parse_all {  ; every declaration and function in PT
-  shares bty dname fo nfn ngv nlt nn nsc nsy pp rn rt sf sk sto sty sv ta tb teq th wc npt
-  local b0 st0 s fsym f g ini p00
+  shares bty dname fo nfn ngv nlt knn nsc nsy pp krn rt sf sk sto sty sv ta tb teq th wc npt
+  local b0 st0 pty fsym f g ini p00
   pp = 0
   walk {
     close when pp >= npt
@@ -984,7 +984,7 @@ act parse_all {  ; every declaration and function in PT
           FNS[nfn] = nsy - 1  FNB[nfn] = 0
           nfn += 1
           f = nfn
-        } else { SYT[FNS[f - 1]] = rt }
+        } else { SYTY[FNS[f - 1]] = rt }
         when TC[pp] == 104 {
           ; its body: the parameters are its first locals
           fsym = FNS[f - 1]
@@ -994,13 +994,13 @@ act parse_all {  ; every declaration and function in PT
           FNP[f - 1] = nsy
           FNPC[f - 1] = TYP[rt]
           walk j from 0 to TYP[rt] {
-            s = PAR[TYN[rt] + j]
-            fo = (fo + TYS[s] + 7) / 8 * 8
+            pty = PAR[TYN[rt] + j]
+            fo = (fo + TYS[pty] + 7) / 8 * 8
             ta = PT[PAR[TYN[rt] + j + 32768]]
-            sk = 2  sty = s  sv = fo  do sym_add
+            sk = 2  sty = pty  sv = fo  do sym_add
           }
           do block
-          FNB[f - 1] = rn
+          FNB[f - 1] = krn
           FNF[f - 1] = fo
           nsc -= 1
           nsy = SCS[nsc]
@@ -1011,9 +1011,9 @@ act parse_all {  ; every declaration and function in PT
         g = 0
         when sf != 0 { when SYK[sf - 1] == 1 { g = SYV[sf - 1] + 1 } }
         ini = 0
-        when TC[pp] == 134 { pp += 1  do init_list  ini = rn }
+        when TC[pp] == 134 { pp += 1  do init_list  ini = krn }
         when TYK[rt] == 13 and TYN[rt] == 0 and ini != 0 {
-          when NK[ini] == 41 { TYN[rt] = N2[ini] }
+          when EK[ini] == 41 { TYN[rt] = E2[ini] }
           TYS[rt] = TYS[TYB[rt]] * TYN[rt]
         }
         when g == 0 {
@@ -1022,13 +1022,13 @@ act parse_all {  ; every declaration and function in PT
           g = ngv + 1
           ngv += 1
         }
-        when st0 != 3 { GVD[g - 1] = 1  SYT[GVS[g - 1]] = rt }
+        when st0 != 3 { GVD[g - 1] = 1  SYTY[GVS[g - 1]] = rt }
         when ini != 0 { GVI[g - 1] = ini }
       }
       close when TC[pp] != 107
       pp += 1
     }
     when TC[pp] == 106 { pp += 1 }
-    when pp == p00 { do perr }
+    when pp == p00 { do cperr }
   }
 }

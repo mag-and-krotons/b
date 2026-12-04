@@ -34,7 +34,7 @@ whole ARGE u32
 whole ARGT u32
 
 act pre_start {
-  shares nmac npl npt nsrc ntk
+  shares nmac npl npt knsrc ntk
   make SRCT 1 << 24
   make TKK 1 << 21
   make TKO 1 << 21
@@ -58,7 +58,7 @@ act pre_start {
   make ARGB 64
   make ARGE 64
   make ARGT 65536
-  nsrc = 0
+  knsrc = 0
   ntk = 0
   npt = 0
   nmac = 0
@@ -73,7 +73,7 @@ act is_id {  ; cid: c can stand in a name (cfirst 1: can begin one)
   when cfirst == 0 and c >= 48 and c <= 57 { cid = 1 }
 }
 
-act lex {  ; SRCT[lp0 .. lp1) into tokens ntk on
+act clex {  ; SRCT[lp0 .. lp1) into tokens ntk on
   shares c cfirst cid lp0 lp1 ntk
   q = lp0
   bol = 1
@@ -190,44 +190,44 @@ act mac_find {  ; mf: the macro named by token ta (+1), 0 if none; ms: its slot
 }
 
 act mac_active {  ; ma: macro mf is being expanded in a frame now
-  shares ma mf nfr
-  ma = 0
-  walk f from 0 to nfr { when FMAC[f] == mf { ma = 1  close } }
+  shares kma mf knfr
+  kma = 0
+  walk f from 0 to knfr { when FMAC[f] == mf { kma = 1  close } }
 }
 
 ; ---- files ----
 act load_file {  ; PW's text appended to the pool, lexed; lt0, lt1: its tokens
-  shares lp0 lp1 lt0 lt1 nsrc ntk
+  shares lp0 lp1 lt0 lt1 knsrc ntk
   take TF from path PW
-  walk j from 0 to #TF { SRCT[nsrc + j] = TF[j] }
-  SRCT[nsrc + #TF] = 10
-  lp0 = nsrc
-  lp1 = nsrc + #TF + 1
-  nsrc = lp1
+  walk j from 0 to #TF { SRCT[knsrc + j] = TF[j] }
+  SRCT[knsrc + #TF] = 10
+  lp0 = knsrc
+  lp1 = knsrc + #TF + 1
+  knsrc = lp1
   lt0 = ntk
-  do lex
+  do clex
   lt1 = ntk
 }
 
 act push_file {  ; PW: a frame reading that file; its directory remembered (in the pool)
-  shares lp0 lp1 lt0 lt1 nfr nsrc ntk
+  shares lp0 lp1 lt0 lt1 knfr knsrc ntk
   do load_file
   dl = 0
   walk j from 0 to #PW { when PW[j] == 47 { dl = j + 1 } }
-  FDO[nfr] = nsrc
-  FDL[nfr] = dl
-  walk j from 0 to dl { SRCT[nsrc + j] = PW[j] }
-  nsrc += dl
-  FPOS[nfr] = lt0
-  FEND[nfr] = lt1
-  FMAC[nfr] = 0
-  nfr += 1
+  FDO[knfr] = knsrc
+  FDL[knfr] = dl
+  walk j from 0 to dl { SRCT[knsrc + j] = PW[j] }
+  knsrc += dl
+  FPOS[knfr] = lt0
+  FEND[knfr] = lt1
+  FMAC[knfr] = 0
+  knfr += 1
 }
 
 act line_end {  ; le: the first token from ta on that begins a line (or the frame's end)
-  shares fe le ta
-  le = ta
-  walk { close when le >= fe  close when le > ta and TKB[le] == 1  le += 1 }
+  shares fe kle ta
+  kle = ta
+  walk { close when kle >= fe  close when kle > ta and TKB[kle] == 1  kle += 1 }
 }
 
 act skip_cond {  ; from token ta (in a frame ending at fe), past the #else or #endif that ends this branch: ta after it
@@ -258,21 +258,21 @@ act skip_cond {  ; from token ta (in a frame ending at fe), past the #else or #e
 }
 
 act pre_file {  ; PW: its tokens, preprocessed, appended to PT
-  shares fe le lp0 lp1 lt0 lt1 ma mf ms nfr nmac npl npt nsrc ntk ta tb teq th
-  nfr = 0
+  shares fe kle lp0 lp1 lt0 lt1 kma mf ms knfr nmac npl npt knsrc ntk ta tb teq th
+  knfr = 0
   do push_file
   walk {
-    close when nfr == 0
-    f = nfr - 1
-    when FPOS[f] >= FEND[f] { nfr -= 1  next }
+    close when knfr == 0
+    f = knfr - 1
+    when FPOS[f] >= FEND[f] { knfr -= 1  next }
     t = FPOS[f]
     fe = FEND[f]
     ; a directive: # at a line's beginning, in a file
     when FMAC[f] == 0 and TKB[t] == 1 and TKL[t] == 1 and SRCT[TKO[t]] == 35 {
       ta = t
       do line_end
-      FPOS[f] = le
-      when t + 1 < le {
+      FPOS[f] = kle
+      when t + 1 < kle {
         ta = t + 1
         text TF "include"  do tok_is
         when teq == 1 {
@@ -286,12 +286,12 @@ act pre_file {  ; PW: its tokens, preprocessed, appended to PT
           } else {
             ; <x/y.h>: among cb's own
             n0 = 0
-            walk q from t + 3 to le - 1 { n0 += TKL[q] }
+            walk q from t + 3 to kle - 1 { n0 += TKL[q] }
             make PW #INC + n0 + 1
             walk j from 0 to #INC { PW[j] = INC[j] }
             k = #INC
             PW[k - 1] = 47
-            walk q from t + 3 to le - 1 { walk j from 0 to TKL[q] { PW[k + j] = SRCT[TKO[q] + j] }  k += TKL[q] }
+            walk q from t + 3 to kle - 1 { walk j from 0 to TKL[q] { PW[k + j] = SRCT[TKO[q] + j] }  k += TKL[q] }
             PW[k] = 0
             make TF k + 1
             walk j from 0 to k + 1 { TF[j] = PW[j] }
@@ -314,19 +314,19 @@ act pre_file {  ; PW: its tokens, preprocessed, appended to PT
           MNT[m] = t + 2
           b0 = t + 3
           MPN[m] = 255
-          when b0 < le and TKS[b0] == 0 and TKL[b0] == 1 and SRCT[TKO[b0]] == 40 {
+          when b0 < kle and TKS[b0] == 0 and TKL[b0] == 1 and SRCT[TKO[b0]] == 40 {
             MPF[m] = npl
             MPN[m] = 0
             b0 += 1
             walk {
-              close when b0 >= le
+              close when b0 >= kle
               when TKL[b0] == 1 and SRCT[TKO[b0]] == 41 { b0 += 1  close }
               when TKK[b0] == 1 { PL[npl] = b0  npl += 1  MPN[m] += 1 }
               b0 += 1
             }
           }
           MBS[m] = b0
-          MBE[m] = le
+          MBE[m] = kle
           next
         }
         text TF "undef"  do tok_is
@@ -343,13 +343,13 @@ act pre_file {  ; PW: its tokens, preprocessed, appended to PT
           do mac_find
           keep = 0
           when (inn == 1 and mf == 0) or (inn == 0 and mf != 0) { keep = 1 }
-          when keep == 0 { ta = le  do skip_cond  FPOS[f] = ta }
+          when keep == 0 { ta = kle  do skip_cond  FPOS[f] = ta }
           next
         }
         text TF "else"  do tok_is
         when teq == 1 {
           ; the branch taken ends here: what follows, to the #endif, is not
-          ta = le
+          ta = kle
           do skip_cond
           FPOS[f] = ta
           next
@@ -364,14 +364,14 @@ act pre_file {  ; PW: its tokens, preprocessed, appended to PT
       do mac_find
       when mf != 0 {
         do mac_active
-        when ma == 0 {
+        when kma == 0 {
           m = mf - 1
           when MPN[m] == 255 {
             ; a name: its body, read again
-            FPOS[nfr] = MBS[m]
-            FEND[nfr] = MBE[m]
-            FMAC[nfr] = mf
-            nfr += 1
+            FPOS[knfr] = MBS[m]
+            FEND[knfr] = MBE[m]
+            FMAC[knfr] = mf
+            knfr += 1
             next
           }
           ; with parameters: only when ( follows, in this frame
@@ -409,10 +409,10 @@ act pre_file {  ; PW: its tokens, preprocessed, appended to PT
                 ntk += 1
               }
             }
-            FPOS[nfr] = e0
-            FEND[nfr] = ntk
-            FMAC[nfr] = mf
-            nfr += 1
+            FPOS[knfr] = e0
+            FEND[knfr] = ntk
+            FMAC[knfr] = mf
+            knfr += 1
             next
           }
         }

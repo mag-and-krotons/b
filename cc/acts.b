@@ -92,6 +92,9 @@ act ac_list {  ; every statement in list ac_l
       ac_e = N2[s]  do ac_expr
     } else when k == 46 {
       ac_e = N2[s]  do ac_expr
+    } else when k == 48 {
+      ac_k = N1[s]  ac_w = 1  do ac_mark
+      walk j from 0 to N2[N5[s]] { ac_e = LP[N1[N5[s]] + j]  do ac_expr }
     } else when k == 36 or k == 42 {
       ac_e = N2[s]  do ac_expr
     } else when k == 38 {

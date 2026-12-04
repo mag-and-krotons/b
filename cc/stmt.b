@@ -154,6 +154,7 @@ act stmt {
   else when k == 45 { do s_wait }
   else when k == 46 { do s_pause }
   else when k == 47 { do s_dir }
+  else when k == 48 { do s_sys }
   else when k == 42 {
     ex_e = N2[s]  do ex
     text Z "COPY r7 r0"  do e_line  text Z "SET r0 231"  do e_line  text Z "SYS"  do e_line
@@ -493,6 +494,31 @@ act s_dir {  ; a directory there (one that is there already stays)
   text Z "CMPI r0 0"  do e_line  text Z "JL"  el = lab  do e_jmp
   el = done  do e_def
   do restore
+}
+
+act s_sys {  ; X: what Linux's call N gives back, its arguments A, B, ... (up to 6)
+  shares ex_e sn0 sname sr
+  local s l n
+  s = sn0
+  l = N5[s]
+  n = N2[l]
+  do save
+  walk j from 0 to n {
+    ex_e = LP[N1[l] + j]  do ex
+    text Z "PUSH r0"  do e_line
+  }
+  walk j from 0 to n {
+    i = n - 1 - j
+    when i == 0 { text Z "POP r0" } else when i == 1 { text Z "POP r7" } else when i == 2 { text Z "POP r6" }
+    else when i == 3 { text Z "POP r2" } else when i == 4 { text Z "POP r10" } else when i == 5 { text Z "POP r8" }
+    else { text Z "POP r9" }
+    do e_line
+  }
+  text Z "SYS"  do e_line
+  text Z "STORE8 - - 1 V__base r0"  do e_line
+  do restore
+  text Z "LOAD8 r0 - - 1 V__base"  do e_line
+  sname = N1[s]  sr = 0  do store
 }
 
 act s_pause {  ; E milliseconds

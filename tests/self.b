@@ -555,6 +555,11 @@ text T "tests/band"  do build
 do sb0  text T "band"  do arg_w  text T "band.out"  do wpath_o  do go
 text T "band.out"  do wpath  text T "tests/band.expected"  do lit_pq  do same_pq
 when sm == 0 { text T "band.b: the structure does not close as it must"  do bad }
+text T "tests/under"  do build
+do sb0  text T "under"  do arg_w  text T "under.out"  do wpath_o  do go
+text T "under.out"  do wpath  text T "tests/under.expected"  do lit_pq  do same_pq
+when sm == 0 { text T "under.b: B on Linux (sys, @, view) not as it must be"  do bad }
+say "B on Linux: a call to the system, a whole's address, a view of any memory, as tests/under.expected says\n"
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
 
 ; ==== 3. a store of this repository's own texts ====

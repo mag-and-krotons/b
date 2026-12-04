@@ -13,6 +13,7 @@
 ;            39 swap (N1, N2)  40 say (N5 items)  41 do (N1 act)  42 end (N2 status)
 ;            43 drop (N2 place)  44 run (N1 name, N2 whole, N3 place, N4 1 run / 0 start, N5 1 if a place)
 ;            45 wait (N1 name, N2 program)  46 pause (N2 milliseconds)  47 dir (N2 place)
+;            48 sys (N1 name, N5 the number and arguments: a list)
 ;   places:  50 arg (N2 number)  51 path (N1 whole)
 ;   items:   60 text (N1 text)  61 raw (N1 whole, N2 count)  62 a number (N2)  63 hex (N2 value, N3 width)
 ;   70 a list (N1 where it begins in LP, N2 how many)
@@ -168,7 +169,7 @@ act p_place {  ; rn: arg E or path P
 }
 
 act p_stmt {
-  shares curact f1 f2 f3 f4 f5 fl ix_w kk lfrom lsp mg_a mg_b mg_d mg_line nacts nalp rn sym tp want
+  shares curact f1 f2 f3 f4 f5 fl ix_w kk lfrom lsp me mg_a mg_b mg_d mg_line mo mt mvs nacts nalp pc psym rn sym tp want
   local line k w a b c v body other from0 ln0 step tw
   line = TLINE[tp]
   rn = 0
@@ -296,6 +297,31 @@ act p_stmt {
       do p_place  a = rn
       when k == 10 { kk = 26 } else { kk = 28 }
       f1 = w  f2 = a  fl = line  do nd
+    } else when k == 47 {                               ; view W from E for N: W's base and length set
+      do take_whole  w = sym
+      want = 3  do exp_kw
+      do p_expr  a = rn
+      want = 32  do exp_kw
+      do p_expr  b = rn
+      mg_line = line
+      from0 = lsp
+      psym = w  pc = 64  do prefixed  mvs = sym  do mvar  mt = rn  me = a  mo = 30  do mset  do lpush
+      psym = w  pc = 35  do prefixed  mvs = sym  do mvar  mt = rn  me = b  mo = 30  do mset  do lpush
+      lfrom = from0  do lend
+      kk = 31  f5 = rn  fl = line  do nd
+    } else when k == 48 {                               ; sys NAME N, A, ...
+      do take_name  do vname  v = sym
+      from0 = lsp
+      do p_expr  do lpush
+      walk {
+        close when TK[tp] != 5 or TV[tp] != 47
+        tp += 1
+        do p_expr  do lpush
+      }
+      when lsp - from0 > 7 { say "line ", line, ": a call to the system takes at most 6 arguments\n"  end 1 }
+      lfrom = from0  do lend
+      when curact > 0 { OWNW[v] = curact }
+      kk = 48  f1 = v  f5 = rn  fl = line  do nd
     } else when k == 41 or k == 46 {                    ; drop, dir
       do p_place  a = rn
       when k == 41 { kk = 43 } else { kk = 47 }
@@ -644,6 +670,11 @@ act e_primary {
     tp += 1
     do take_whole
     psym = sym  pc = 35  do prefixed
+    kk = 2  f1 = sym  fl = 0  do nd
+  } else when TK[tp] == 5 and TV[tp] == 50 {
+    tp += 1
+    do take_whole
+    psym = sym  pc = 64  do prefixed
     kk = 2  f1 = sym  fl = 0  do nd
   } else when TK[tp] == 4 and TV[tp] == 22 {
     tp += 1

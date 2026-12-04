@@ -34,6 +34,9 @@ A program is a sequence of acts on positions in wholes. Nothing else is defined.
                                   goes to P.   start X from W [to path P]: the same, not waiting; X: its id
     wait X for E                  X: the status of the program started as E, once it ends
     pause E                       E milliseconds
+    view W from E for N           W: the N values at address E (a whole is where it begins and how many)
+    @W                            the address where W begins
+    sys X N, A, B, ...            X: what Linux's call number N gives back, with arguments A, B, ... (up to 6)
     random W N                    N bytes of the system's randomness
     merge D A B                   D: every value of A and of B (each ascending), ascending, each once
     meet X reach IP PORT          X: a byte stream to IPv4 IP (as one number) and PORT, or 2^64 - 1 if not there now
@@ -54,7 +57,7 @@ import bas
 KEYWORDS = {"whole", "act", "walk", "from", "to", "by", "when", "else", "close", "next", "take", "make", "give",
             "say", "do", "end", "swap", "hex", "arg", "and", "or", "not", "args", "path", "secret", "list", "name",
             "random", "merge", "meet", "reach", "listen", "for", "pass", "hear", "part", "text", "raw", "local", "runnable", "shares", "drop",
-            "run", "start", "wait", "pause", "dir"}
+            "run", "start", "wait", "pause", "dir", "view", "sys"}
 WIDTH = {"u8": 1, "u16": 2, "u32": 4, "u64": 8}
 LOG2 = {1: 0, 2: 1, 4: 2, 8: 3}
 VREGS = [3, 12, 13, 14, 15, 8, 9, 10, 6, 7]          # registers that hold positions; r0 r1 r2 r11 are the act's own,
@@ -68,7 +71,7 @@ class Error(Exception):
 
 
 TOK = re.compile(r'\s+|;[^\n]*|(?P<str>"(?:[^"\\\n]|\\.)*")|(?P<num>0x[0-9a-fA-F]+|\d+)|(?P<name>[A-Za-z_][A-Za-z_0-9]*)'
-                 r'|(?P<op>>>>|<<|>>|==|!=|<=|>=|\+=|-=|[-+*/%&|^~<>=()\[\]{},.#])')
+                 r'|(?P<op>>>>|<<|>>|==|!=|<=|>=|\+=|-=|[-+*/%&|^~<>=()\[\]{},.#@])')
 
 
 def lex(src):
@@ -275,6 +278,17 @@ class Parser:
                 return ("wait", x, self.expr(), line)
             if k == "pause":
                 return ("pause", self.expr(), line)
+            if k == "view":
+                w = self.whole(); self.take("kw", "from"); a = self.expr(); self.take("kw", "for"); n = self.expr()
+                return ("seq", [("set", ("var", "@" + w), "=", a, line), ("set", ("var", "#" + w), "=", n, line)])
+            if k == "sys":
+                x = self.vname(self.take("name")); es = [self.expr()]
+                while self.at("op", ","):
+                    self.i += 1; es.append(self.expr())
+                if len(es) > 7:
+                    raise Error(f"line {line}: a call to the system takes at most 6 arguments")
+                self.ownwritten.add(x)
+                return ("sys", x, es, line)
             if k == "dir":
                 return ("dir", self.place(), line)
             if k == "swap":
@@ -410,6 +424,8 @@ class Parser:
             self.i += 1; e = self.expr(); self.take("op", ")"); return e
         if self.at("op", "#"):
             self.i += 1; return ("var", "#" + self.whole())
+        if self.at("op", "@"):
+            self.i += 1; return ("var", "@" + self.whole())
         if self.at("kw", "args"):
             self.i += 1; return ("args",)
         if t[0] == "name":
@@ -499,6 +515,10 @@ class Gen:
                     wr.add(s[1]); u[s[1]] = u.get(s[1], 0) + w; uses_e(s[2], u, w)
                 if k == "pause":
                     uses_e(s[1], u, w)
+                if k == "sys":
+                    wr.add(s[1]); u[s[1]] = u.get(s[1], 0) + w
+                    for e in s[2]:
+                        uses_e(e, u, w)
                 if k in ("take", "give", "list", "drop", "dir") or (k == "run" and s[3] is not None):
                     where = s[1] if k in ("drop", "dir") else s[3] if k == "run" else s[2] if k in ("take", "list") else s[3]
                     if where[0] == "arg":
@@ -1072,6 +1092,19 @@ class Gen:
         self.emit("CMPI", "r0", 0); self.emit("JL", lab)
         self.emit(done + ":")
         self.restore()
+
+    def s_sys(self, s):                    # X: what Linux's call N gives back, its arguments A, B, ... (up to 6)
+        _, x, es, line = s
+        self.save()
+        for e in es:
+            self.ex(e); self.emit("PUSH", "r0")
+        regs = ["r0", "r7", "r6", "r2", "r10", "r8", "r9"]
+        for i in reversed(range(len(es))):
+            self.emit("POP", regs[i])
+        self.emit("SYS")
+        self.emit("STORE8", "-", "-", 1, "V__base", "r0")
+        self.restore()
+        self.emit("LOAD8", "r0", "-", "-", 1, "V__base"); self.store(x, 0)
 
     def s_pause(self, s):                  # E milliseconds
         _, e, line = s
