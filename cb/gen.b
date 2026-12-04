@@ -8,6 +8,8 @@
 ;
 ;   gen_all     -> ASM[0 .. nasm): the start, every function, the globals, the strings
 use "parse.b"
+use "big.b"
+use "float.b"
 
 whole ASM u8        ; the assembly written
 whole ETX u8        ; a piece of it
@@ -308,7 +310,7 @@ act g_op {  ; r0 := r0 op r1, both of type gct (op the punctuator class gop); na
 }
 
 act g_binary {  ; binary node ge
-  shares cfrom cto en gct gd ge gf gg gop nasm nlab nty rt tb ty ua ub ys
+  shares cfrom cto en gct gd ge gf gg gop nasm nlab nty rt tb ty ua kub ys
   local e o ta0 tb0 ct l0 l1 sz
   e = ge
   o = E3[e]
@@ -330,7 +332,7 @@ act g_binary {  ; binary node ge
     en = l1  do a_def
   } else when o >= 122 and o <= 127 {
     ; comparisons: of pointers, unsigned; else at the type both are taken to
-    when TYK[ta0] == 12 or TYK[tb0] == 12 { ct = 10 } else { ua = ta0  ub = tb0  do usual  ct = ty }
+    when TYK[ta0] == 12 or TYK[tb0] == 12 { ct = 10 } else { ua = ta0  kub = tb0  do usual  ct = ty }
     ge = E1[e]  do g_expr  cfrom = ta0  cto = ct  do conv
     text ETX "PUSH r0"  do a_line
     ge = E2[e]  do g_expr  cfrom = tb0  cto = ct  do conv
@@ -446,14 +448,15 @@ act g_call {  ; call node ge: its arguments into CA, the function done, its valu
 }
 
 act g_expr {  ; r0: the value of expression ge
-  shares cfrom cto en gct gd gf gg ge gop nasm nlab nty rt tb ty ys
+  shares cfrom cto dres en gct gd ge gf gg gop nasm nlab nty rt tb ty ys
   local e k t l0 l1 a d
   e = ge
   k = EK[e]
   when k == 1 {
     text ETX "SET r0 "  en = EX[e]  do a_ins_n
   } else when k == 19 {
-    text ETX "a floating constant"  do fail_here
+    gd = e  do dconst
+    text ETX "SET r0 "  en = dres  do a_ins_n
   } else when k == 2 {
     do str_label
   } else when k == 3 or k == 5 or k == 6 or k == 7 or k == 16 {
@@ -540,7 +543,7 @@ act g_expr {  ; r0: the value of expression ge
 }
 
 act g_assign {  ; assignment node ge: = or op=
-  shares cfrom cto en gct gd ge gf gg gop nasm nlab nty rt tb ty ua ub ys
+  shares cfrom cto en gct gd ge gf gg gop nasm nlab nty rt tb ty ua kub ys
   local e o lt rt0 ct sz
   e = ge
   o = E3[e]
@@ -575,7 +578,7 @@ act g_assign {  ; assignment node ge: = or op=
       when o == 114 { text ETX "ADD r0 r1" } else { text ETX "SUB r0 r1" }
       do a_line
     } else {
-      when o == 120 or o == 121 { ty = lt  do promote  ct = ty } else { ua = lt  ub = rt0  do usual  ct = ty }
+      when o == 120 or o == 121 { ty = lt  do promote  ct = ty } else { ua = lt  kub = rt0  do usual  ct = ty }
       cfrom = lt  cto = ct  do conv
       text ETX "PUSH r0"  do a_line
       ge = E2[e]  do g_expr
@@ -711,6 +714,75 @@ act g_stmt {  ; statement gs
       gi = E2[s]  gity = ET[s]  gio = 0  do init_at
       text ETX "POP r0"  do a_line
     }
+  }
+}
+
+; ---- a double's constant ----
+act dconst {  ; dres: the double nearest the decimal constant of node gd (D * 10^E, D its digits): A / B with
+  ; A = D (times 10^E if E >= 0), B = 10^-E (else 1); q = A * 2^s / B, its leading 1 at bit 62 or 63, what remains
+  ; kept in the lowest; rounded once (cb/float.b)
+  shares ba bb bc bd bix bk bn bt bv dexp djm djn dres dsgn dsig gd nb1 nb2 nb3
+  local t o l q c ex esign efrac afterdot la lb sh rem
+  t = PT[E1[gd]]
+  o = TKO[t]
+  l = TKL[t]
+  do bg_start
+  bv = 0  do bg_set
+  efrac = 0
+  afterdot = 0
+  q = 0
+  walk {
+    close when q >= l
+    c = SRCT[o + q]
+    close when c == 101 or c == 69
+    when c == 46 { afterdot = 1 } else {
+      bk = 10  do bg_mul
+      bk = c - 48  do bg_add
+      when afterdot == 1 { efrac += 1 }
+    }
+    q += 1
+  }
+  ex = 0
+  esign = 0
+  when q < l {
+    q += 1
+    when SRCT[o + q] == 45 { esign = 1  q += 1 } else when SRCT[o + q] == 43 { q += 1 }
+    walk { close when q >= l  c = SRCT[o + q]  close when c < 48 or c > 57  ex = ex * 10 + c - 48  q += 1 }
+  }
+  ; the power of ten: E = ex - efrac (with its sign), as a count up (pu) or down (pd)
+  pu = 0
+  pd = 0
+  when esign == 0 and ex >= efrac { pu = ex - efrac } else when esign == 0 { pd = efrac - ex } else { pd = ex + efrac }
+  when nb1 == 0 { dres = 0 } else {
+    walk j from 0 to pu { bk = 10  do bg_mul }
+    ; A in BG3, B in BG2
+    do bg_save
+    bv = 1  do bg_set
+    walk j from 0 to pd { bk = 10  do bg_mul }
+    do bg_bits  lb = bb
+    do bg_copy
+    do bg_load
+    do bg_bits  la = bb
+    ; s = 63 - (la - lb): A * 2^s / B in (2^62, 2^64)
+    sh = 63 + lb - la
+    when sh < 0x8000000000000000 { bn = sh  do bg_shl } else {
+      do bg_swap  bn = 0 - sh  do bg_shl  do bg_swap
+    }
+    ; q, a bit at a time: A' in BG1, B' in BG3, B' shifted in BG2
+    do bg_swap  do bg_save  do bg_swap
+    q = 0
+    walk k from 0 to 64 {
+      bit = 63 - k
+      do bg_swap  do bg_load  bn = bit  do bg_shl  do bg_swap
+      do bg_cmp
+      when bc != 0 { do bg_sub  q = q | (1 << bit) }
+    }
+    when nb1 != 0 { q = q | 1 }
+    dsig = q
+    dsgn = 0
+    dexp = 1085 - sh
+    when dsig >= 0x8000000000000000 { djm = dsig  djn = 1  do fl_jam  dsig = djm  dexp += 1 }
+    do fl_round
   }
 }
 

@@ -6,6 +6,9 @@
 ; A FILE: 8 words: fd, buffer, its size, bytes in it, read position, read end, flags (1 read, 2 write, 4 unbuffered,
 ; 8 at the end, 16 an error), 0.
 
+use "big.b"
+use "float.b"
+
 whole CA u64        ; the arguments
 whole FLH u64       ; per size 2^k: the first free block
 whole PB u8         ; what printf and its kin have written, and what sscanf reads
@@ -17,9 +20,10 @@ whole VX u64
 whole NB u8         ; a number's digits
 
 act c_init {  ; the library ready: arguments, memory, the three standard files
-  shares cerrno cret cnarg cstderr cstdin cstdout hcur hend fd0 fl0 hn hp
+  shares cerrno cret cnarg cstderr cstdin cstdout hcur hend fd0 fl0 hn hp nb1 nb2 nb3
   make CA 64
   make FLH 64
+  do bg_start
   make PB 4096
   make NB 64
   hcur = 0
@@ -178,6 +182,87 @@ act c_strncmp {
   cret = r
 }
 
+; ---- doubles (cb's code calls these for every operation on a double) ----
+act c_dadd {
+  shares cret dexp dneg dres dsgn dsig djm djn dk de dm ds dux dx dy
+  dx = CA[0]  dy = CA[1]  do fl_add  cret = dres
+}
+act c_dsub {
+  shares cret dexp dneg dres dsgn dsig djm djn dk de dm ds dux dx dy
+  dx = CA[0]  dy = CA[1]  do fl_sub  cret = dres
+}
+act c_dmul {
+  shares cret dexp dres dsgn dsig djm djn dk de dm ds dux dx dy
+  dx = CA[0]  dy = CA[1]  do fl_mul  cret = dres
+}
+act c_ddiv {
+  shares cret dexp dres dsgn dsig djm djn dk de dm ds dux dx dy
+  dx = CA[0]  dy = CA[1]  do fl_div  cret = dres
+}
+act c_dcmp {
+  shares cret dcmp dk de dm ds dux dx dy
+  dx = CA[0]  dy = CA[1]  do fl_cmp  cret = dcmp
+}
+act c_dnz {  ; 1 if not zero (not a number counts as not zero)
+  shares cret
+  cret = 0
+  when (CA[0] & 0x7fffffffffffffff) != 0 { cret = 1 }
+}
+act c_i2d {
+  shares cret dexp dres dsgn dsig djm djn dv
+  dv = CA[0]  do fl_i2d  cret = dres
+}
+act c_u2d {
+  shares cret dexp dres dsgn dsig djm djn dv
+  dv = CA[0]  do fl_u2d  cret = dres
+}
+act c_d2i {
+  shares cret dk de dm ds dux dv dx
+  dx = CA[0]  do fl_d2i  cret = dv
+}
+act c_d2u {
+  shares cret dk de dm ds dux dv dx
+  dx = CA[0]  do fl_d2u  cret = dv
+}
+act c_log2 {  ; log2 x: e + log2 m (x = m * 2^e, m in [1, 2)), log2 m = 2 atanh((m - 1) / (m + 1)) / ln 2, in doubles
+  shares cret dexp dneg dres dsgn dsig djm djn dk de dm ds dux dv dx dy
+  local x k m s s2 t sum n
+  x = CA[0]
+  dux = x  do fl_unpack
+  when dk == 3 or (ds == 1 and dk != 0) { cret = 0x7ff8000000000000 }
+  else when dk == 0 { cret = 0xfff0000000000000 }
+  else when dk == 2 { cret = x }
+  else {
+    ; m in [1, 2): the exponent set to 1023
+    walk { close when dm >= 0x10000000000000  dm = dm << 1  de -= 1 }
+    k = de - 1023
+    m = 0x3ff0000000000000 | (dm & 0xfffffffffffff)
+    dx = m  dy = 0x3ff0000000000000  do fl_sub  t = dres
+    dx = m  dy = 0x3ff0000000000000  do fl_add
+    dx = t  dy = dres  do fl_div  s = dres
+    dx = s  dy = s  do fl_mul  s2 = dres
+    ; s + s^3/3 + s^5/5 + ...: until a term no longer changes the sum
+    sum = s
+    t = s
+    n = 1
+    walk {
+      dx = t  dy = s2  do fl_mul  t = dres
+      n += 2
+      dv = n  do fl_i2d
+      dx = t  dy = dres  do fl_div
+      dx = sum  dy = dres  do fl_add
+      close when dres == sum
+      sum = dres
+    }
+    ; times 2 / ln 2, plus k
+    dx = sum  dy = 0x40071547652b82fe  do fl_mul
+    t = dres
+    dv = k  do fl_i2d
+    dx = dres  dy = t  do fl_add
+    cret = dres
+  }
+}
+
 ; ---- files ----
 act file_new {  ; hp: a FILE for fd fd0, flags fl0 (writing and buffered: 65536 bytes of buffer)
   shares fd0 fl0 hcur hend hn hp
@@ -270,8 +355,8 @@ act pad {  ; pn bytes pc0
   walk j from 0 to pn { do pb_put }
 }
 act fmt_run {  ; the format at fp, its arguments from CA[fa] on, onto PB (npb bytes)
-  shares fa fp npb pc0 pn sl sp
-  local q ai c minus zero plus space alt width prec lng conv v neg nd b0 up s0 n0 str
+  shares ba bb bc bd bix bk bn bt bv dk de dm ds dux fa fp nb1 nb2 nb3 npb pc0 pn sl sp
+  local q ai c minus zero plus space alt width prec lng conv v neg nd b0 up s0 n0 str sh rb sb
   npb = 0
   sp = fp
   do str_len
@@ -386,7 +471,61 @@ act fmt_run {  ; the format at fp, its arguments from CA[fa] on, onto PB (npb by
       when minus == 1 and width > n0 + s0 { pc0 = 32  pn = width - n0 - s0  do pad }
       next
     }
-    ; anything else (f, e, g among them): not yet, said and stopped
+    when conv == 102 or conv == 70 {
+      ; f: the double's exact value times 10^prec, rounded half to even, its digits with the point placed
+      v = CA[ai]
+      ai += 1
+      when prec == 0xffffffffffffffff { prec = 6 }
+      dux = v  do fl_unpack
+      nd = 0
+      when dk >= 2 {
+        when dk == 3 { text VC "nan" } else { text VC "inf" }
+        when conv == 70 { when dk == 3 { text VC "NAN" } else { text VC "INF" } }
+        walk j from 0 to 3 { NB[2 - j] = VC[j] }
+        nd = 3
+      } else {
+        bv = dm  do bg_set
+        walk j from 0 to prec { bk = 10  do bg_mul }
+        when de >= 1075 { bn = de - 1075  do bg_shl } else {
+          sh = 1075 - de
+          bix = sh - 1  do bg_bit  rb = bt
+          bix = sh - 1  do bg_below  sb = ba
+          bn = sh  do bg_shr
+          bix = 0  do bg_bit
+          when rb == 1 and (sb == 1 or bt == 1) { bk = 1  do bg_add }
+        }
+        walk {
+          do bg_div10
+          when nd >= #NB {
+            make VC #NB
+            walk j from 0 to #NB { VC[j] = NB[j] }
+            make NB 2 * #VC
+            walk j from 0 to #VC { NB[j] = VC[j] }
+          }
+          NB[nd] = 48 + bd
+          nd += 1
+          close when nb1 == 0 and nd > prec
+        }
+      }
+      ; NB holds the digits, lowest first: nd of them, prec after the point (none for inf and nan)
+      neg = ds
+      s0 = 0
+      when neg == 1 or plus == 1 or space == 1 { s0 = 1 }
+      n0 = nd
+      when dk < 2 and (prec > 0 or alt == 1) { n0 += 1 }
+      when zero == 1 and minus == 0 and dk < 2 and width > n0 + s0 { pc0 = 48 } else { pc0 = 32 }
+      when minus == 0 and width > n0 + s0 and pc0 == 32 { pn = width - n0 - s0  do pad }
+      when neg == 1 { pc0 = 45  do pb_put } else when plus == 1 { pc0 = 43  do pb_put } else when space == 1 { pc0 = 32  do pb_put }
+      when zero == 1 and minus == 0 and dk < 2 and width > n0 + s0 { pc0 = 48  pn = width - n0 - s0  do pad }
+      walk j from 0 to nd {
+        when dk < 2 and j == nd - prec and (prec > 0 or alt == 1) { pc0 = 46  do pb_put }
+        pc0 = NB[nd - 1 - j]  do pb_put
+      }
+      when dk < 2 and prec == 0 and alt == 1 { pc0 = 46  do pb_put }
+      when minus == 1 and width > n0 + s0 { pc0 = 32  pn = width - n0 - s0  do pad }
+      next
+    }
+    ; anything else (e, g among them): not yet, said and stopped
     view VC from fp + q - 1 for 1
     say "cb's C library: a format it does not give yet: %", raw VC 1, "\n"
     end 1
