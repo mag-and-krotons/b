@@ -353,6 +353,12 @@ Prose read with nothing held, building only from what it has read, reads itself 
 million symbols of the same dictionary. Code built from itself alone: 98.3 % read, the symbol among those met at
 91.6 %, one met and right at 94.6 %.
 
+Carrying by closure was estimated and not built: a receiver rebuilding in order has only the arriving walk, so each
+symbol would travel as which one of the symbols met where that walk closes (or itself, if none of them). Uniform among
+those met, prose alone takes 213,605 bytes (3.42 bits a symbol) against reading 8's 135,575, and half of it held
+189,054 against 59,187. The reading's certainty comes from both sides being in view, which carrying in order never has;
+carrying stays with the reader that counts.
+
 ## The plan
 
 `PLAN.md`: where B stands, what decides whether it lasts, and the phases (a frozen corpus and the reader's benchmark,
