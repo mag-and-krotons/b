@@ -9,7 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 c="$here/corpus"
 (cd "$c" && sha256sum -c --quiet SHA256SUMS) || { echo "the corpus has changed: it must not"; exit 1; }
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
-for p in ssend sreceive send2 receive2 send3 receive3 send4 receive4 send5 receive5 send6 receive6 send7 receive7 send8 receive8 count; do sh "$here/../build.sh" "$here/../$p.b" "$w/$p"; done
+for p in ssend sreceive send2 receive2 send3 receive3 send4 receive4 send5 receive5 send6 receive6 send7 receive7 send8 receive8 count; do "$here/../bin/b" "$here/../$p.b" "$w/$p"; done
 for s in empty held code; do "$w/count" "$c/$s.txt" "$w/$s.cnt" > /dev/null; done
 best() {      # program args... -> the best of two times
   b=999999

@@ -11,7 +11,8 @@
 ;            34 pass (N1 whole, N2 count, N3 stream)  35 hear (the same)  36 part (N2 stream)
 ;            37 make (N1 whole, N2 count)  38 give (N1 whole, N2 count, N3 place, N4 0 / 1 secret / 2 runnable)
 ;            39 swap (N1, N2)  40 say (N5 items)  41 do (N1 act)  42 end (N2 status)
-;            43 drop (N2 place)
+;            43 drop (N2 place)  44 run (N1 name, N2 whole, N3 place, N4 1 run / 0 start, N5 1 if a place)
+;            45 wait (N1 name, N2 program)  46 pause (N2 milliseconds)  47 dir (N2 place)
 ;   places:  50 arg (N2 number)  51 path (N1 whole)
 ;   items:   60 text (N1 text)  61 raw (N1 whole, N2 count)  62 a number (N2)  63 hex (N2 value, N3 width)
 ;   70 a list (N1 where it begins in LP, N2 how many)
@@ -289,9 +290,34 @@ act p_stmt {
       do p_place  a = rn
       when k == 10 { kk = 26 } else { kk = 28 }
       f1 = w  f2 = a  fl = line  do nd
-    } else when k == 41 {                               ; drop
+    } else when k == 41 or k == 46 {                    ; drop, dir
       do p_place  a = rn
-      kk = 43  f1 = 0  f2 = a  fl = line  do nd
+      when k == 41 { kk = 43 } else { kk = 47 }
+      f1 = 0  f2 = a  fl = line  do nd
+    } else when k == 42 or k == 43 {                    ; run, start NAME from W [to PLACE]
+      do take_name  do vname  v = sym
+      when curact > 0 { OWNW[sym] = curact }
+      want = 3  do exp_kw
+      do take_whole  w = sym
+      a = 0
+      hp = 0
+      when TK[tp] == 4 and TV[tp] == 4 {
+        tp += 1
+        do p_place  a = rn
+        hp = 1
+      }
+      kk = 44  f1 = v  f2 = w  f3 = a  f5 = hp  fl = line
+      when k == 42 { f4 = 1 }
+      do nd
+    } else when k == 44 {                               ; wait NAME for E
+      do take_name  do vname  v = sym
+      when curact > 0 { OWNW[sym] = curact }
+      want = 32  do exp_kw
+      do p_expr  a = rn
+      kk = 45  f1 = v  f2 = a  fl = line  do nd
+    } else when k == 45 {                               ; pause E
+      do p_expr  a = rn
+      kk = 46  f2 = a  fl = line  do nd
     } else when k == 26 {                               ; name
       do take_whole  w = sym
       want = 3  do exp_kw

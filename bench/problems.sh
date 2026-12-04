@@ -13,8 +13,8 @@ text=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 store=$(cd "$2" && pwd)
 cb=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
-B="$here/../build.sh"
-for p in send receive ssend sreceive send7 receive7 count meet; do sh "$B" "$here/../$p.b" "$w/$p"; done
+B="$here/../bin/b"
+for p in send receive ssend sreceive send7 receive7 count meet; do "$B" "$here/../$p.b" "$w/$p"; done
 sz() { stat -c %s "$1"; }
 bps() { echo "$1 $2" | awk '{printf "%.3f", 8 * $1 / $2}'; }           # bits per symbol
 

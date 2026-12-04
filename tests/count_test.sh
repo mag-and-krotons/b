@@ -6,7 +6,7 @@ set -e
 store=$1; cb=$2
 here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-sh "$here/build.sh" "$here/count.b" "$work/count"
+"$here/bin/b" "$here/count.b" "$work/count"
 ok=0; bad=0
 for t in "$store"/*.txt; do
   name=$(basename "$t" .txt)

@@ -27,6 +27,13 @@ A program is a sequence of acts on positions in wholes. Nothing else is defined.
     take W from path P   give W N to path P [secret|runnable]   P: a whole holding a path and a 0 byte
                                   (secret: only its owner reads it; runnable: it may be run)
     name W from arg E             W: the argument's own bytes        list W from path P   W: the directory's entries
+    drop path P                   the file (or empty directory) gone; one not there is gone already
+    dir path P                    a directory there (one there already stays)
+    run X from W [to path P]      X: the exit status of the program W names (W: its arguments, each ending in a 0
+                                  byte, the first its path), 128 + the signal if one stopped it; with to, its output
+                                  goes to P.   start X from W [to path P]: the same, not waiting; X: its id
+    wait X for E                  X: the status of the program started as E, once it ends
+    pause E                       E milliseconds
     random W N                    N bytes of the system's randomness
     merge D A B                   D: every value of A and of B (each ascending), ascending, each once
     meet X reach IP PORT          X: a byte stream to IPv4 IP (as one number) and PORT, or 2^64 - 1 if not there now
@@ -46,7 +53,8 @@ import bas
 
 KEYWORDS = {"whole", "act", "walk", "from", "to", "by", "when", "else", "close", "next", "take", "make", "give",
             "say", "do", "end", "swap", "hex", "arg", "and", "or", "not", "args", "path", "secret", "list", "name",
-            "random", "merge", "meet", "reach", "listen", "for", "pass", "hear", "part", "text", "raw", "local", "runnable", "shares", "drop"}
+            "random", "merge", "meet", "reach", "listen", "for", "pass", "hear", "part", "text", "raw", "local", "runnable", "shares", "drop",
+            "run", "start", "wait", "pause", "dir"}
 WIDTH = {"u8": 1, "u16": 2, "u32": 4, "u64": 8}
 LOG2 = {1: 0, 2: 1, 4: 2, 8: 3}
 VREGS = [3, 12, 13, 14, 15, 8, 9, 10, 6, 7]          # registers that hold positions; r0 r1 r2 r11 are the act's own,
@@ -251,6 +259,19 @@ class Parser:
                 return ("give", w, n, where, line, secret)
             if k == "drop":
                 return ("drop", self.place(), line)
+            if k in ("run", "start"):
+                x = self.vname(self.take("name")); self.ownwritten.add(x); self.take("kw", "from"); w = self.whole()
+                where = None
+                if self.at("kw", "to"):
+                    self.i += 1; where = self.place()
+                return ("run", x, w, where, line, k == "run")
+            if k == "wait":
+                x = self.vname(self.take("name")); self.ownwritten.add(x); self.take("kw", "for")
+                return ("wait", x, self.expr(), line)
+            if k == "pause":
+                return ("pause", self.expr(), line)
+            if k == "dir":
+                return ("dir", self.place(), line)
             if k == "swap":
                 a = self.whole(); b = self.whole()
                 if self.wholes[a] != self.wholes[b]:
@@ -455,8 +476,15 @@ class Gen:
                 k = s[0]
                 if k == "seq":
                     scan(s[1], u, wr, w); continue
-                if k in ("take", "give", "list", "drop"):
-                    where = s[1] if k == "drop" else s[2] if k in ("take", "list") else s[3]
+                if k == "run":
+                    wr.add(s[1]); u[s[1]] = u.get(s[1], 0) + w; u["@" + s[2]] = u.get("@" + s[2], 0) + w
+                    u["#" + s[2]] = u.get("#" + s[2], 0) + w
+                if k == "wait":
+                    wr.add(s[1]); u[s[1]] = u.get(s[1], 0) + w; uses_e(s[2], u, w)
+                if k == "pause":
+                    uses_e(s[1], u, w)
+                if k in ("take", "give", "list", "drop", "dir") or (k == "run" and s[3] is not None):
+                    where = s[1] if k in ("drop", "dir") else s[3] if k == "run" else s[2] if k in ("take", "list") else s[3]
                     if where[0] == "arg":
                         uses_e(where[1], u, w)
                     else:
@@ -1002,17 +1030,103 @@ class Gen:
         self.emit("SET", "r0", 3); self.emit("LOAD8", "r7", "-", "-", 1, "V__fd"); self.emit("SYS")
         self.restore()
 
-    def s_drop(self, s):                   # the file is gone: unlinked; one that was not there is gone already
-        _, k, line = s
+    def s_drop(self, s):                   # the file is gone: unlinked (an empty directory: removed); one that was not
+        _, k, line = s                     # there is gone already
         self.save()
         self.pathof(k, line)
         lab, tail = self.fail(f"line {line}: cannot drop that file\n".encode()); self.tails.append(tail)
-        done = self.label()
+        done, notdir = self.label(), self.label()
         self.emit("SET", "r0", 87); self.emit("SYS")
+        self.emit("CMPI", "r0", -21); self.emit("JNE", notdir)
+        self.emit("SET", "r0", 84); self.emit("SYS")
+        self.emit(notdir + ":")
         self.emit("CMPI", "r0", -2); self.emit("JE", done)
         self.emit("CMPI", "r0", 0); self.emit("JL", lab)
         self.emit(done + ":")
         self.restore()
+
+    def s_dir(self, s):                    # a directory there (one that is there already stays)
+        _, k, line = s
+        self.save()
+        self.pathof(k, line)
+        lab, tail = self.fail(f"line {line}: cannot make that directory\n".encode()); self.tails.append(tail)
+        done = self.label()
+        self.emit("SET", "r6", 0o755); self.emit("SET", "r0", 83); self.emit("SYS")
+        self.emit("CMPI", "r0", -17); self.emit("JE", done)
+        self.emit("CMPI", "r0", 0); self.emit("JL", lab)
+        self.emit(done + ":")
+        self.restore()
+
+    def s_pause(self, s):                  # E milliseconds
+        _, e, line = s
+        self.ex(e); self.emit("STORE8", "-", "-", 1, "V__n", "r0")
+        self.save()
+        self.emit("LOAD8", "r0", "-", "-", 1, "V__n"); self.emit("SET", "r2", 0); self.emit("SET", "r1", 1000)
+        self.emit("DIVREM", "r1"); self.emit("STORE8", "-", "-", 1, "V__st", "r0")
+        self.emit("SET", "r1", 1000000); self.emit("MUL", "r2", "r1"); self.emit("STORE8", "-", "-", 1, "V__st+8", "r2")
+        self.emit("SET", "r7", "V__st"); self.emit("SET", "r6", 0); self.emit("SET", "r0", 35); self.emit("SYS")
+        self.restore()
+
+    def status(self):                      # r0: the status wait4 left at V__st+16, as an exit status (128 + a signal)
+        sig, done = self.label(), self.label()
+        self.emit("LOAD4", "r0", "-", "-", 1, "V__st+16"); self.emit("COPY", "r1", "r0"); self.emit("ANDI", "r1", 127)
+        self.emit("CMPI", "r1", 0); self.emit("JNE", sig)
+        self.emit("SHRI", "r0", 8); self.emit("ANDI", "r0", 255); self.emit("JMP", done)
+        self.emit(sig + ":"); self.emit("COPY", "r0", "r1"); self.emit("ADDI", "r0", 128)
+        self.emit(done + ":")
+
+    def s_run(self, s):                    # X: the program W names run (its status) or started (its id); W holds its
+        _, x, w, where, line, wait = s     # arguments, each ending in a 0 byte, the first the program's path
+        self.save()
+        lab, tail = self.fail(f"line {line}: cannot run that program\n".encode()); self.tails.append(tail)
+        if where is not None:
+            self.pathof(where, line); self.emit("STORE8", "-", "-", 1, "V__st+24", "r7")
+        self.load(0, "@" + w); self.emit("STORE8", "-", "-", 1, "V__base", "r0")
+        self.load(0, "#" + w); self.emit("STORE8", "-", "-", 1, "V__n", "r0")
+        child, parent, top, nxt, go = self.label(), self.label(), self.label(), self.label(), self.label()
+        self.emit("SET", "r0", 57); self.emit("SYS")
+        self.emit("CMPI", "r0", 0); self.emit("JL", lab); self.emit("JE", child); self.emit("JMP", parent)
+        # the child: its output to the place, its arguments on its own stack, then the program
+        self.emit(child + ":")
+        bad = self.label()
+        if where is not None:
+            self.emit("LOAD8", "r7", "-", "-", 1, "V__st+24"); self.emit("SET", "r6", 577); self.emit("SET", "r2", 0o644)
+            self.emit("SET", "r0", 2); self.emit("SYS"); self.emit("CMPI", "r0", 0); self.emit("JL", bad)
+            self.emit("COPY", "r7", "r0"); self.emit("SET", "r6", 1); self.emit("SET", "r0", 33); self.emit("SYS")
+            self.emit("SET", "r6", 2); self.emit("SET", "r0", 33); self.emit("SYS")
+        self.emit("SET", "r1", 0); self.emit("PUSH", "r1"); self.emit("COPY", "r12", "r4")
+        self.emit("LOAD8", "r3", "-", "-", 1, "V__base"); self.emit("LOAD8", "r13", "-", "-", 1, "V__n")
+        self.emit(top + ":"); self.emit("CMPI", "r13", 0); self.emit("JE", go)
+        self.emit("SUBI", "r13", 1)
+        self.emit("CMPI", "r13", 0); self.emit("JE", nxt)
+        self.emit("LOAD1", "r1", "r3", "r13", 1, -1); self.emit("CMPI", "r1", 0); self.emit("JNE", top)
+        self.emit(nxt + ":")
+        self.emit("COPY", "r1", "r3"); self.emit("ADD", "r1", "r13"); self.emit("PUSH", "r1"); self.emit("JMP", top)
+        self.emit(go + ":")
+        self.emit("COPY", "r6", "r4"); self.emit("LOAD8", "r7", "r4", "-", 1, 0); self.emit("COPY", "r2", "r12")
+        self.emit("SET", "r0", 59); self.emit("SYS")
+        self.emit(bad + ":"); self.emit("SET", "r7", 127); self.emit("SET", "r0", 60); self.emit("SYS")
+        # this program: its id, or its status once it ends
+        self.emit(parent + ":")
+        if wait:
+            self.emit("COPY", "r7", "r0"); self.emit("SET", "r6", "V__st+16"); self.emit("SET", "r2", 0); self.emit("SET", "r10", 0)
+            self.emit("SET", "r0", 61); self.emit("SYS"); self.emit("CMPI", "r0", 0); self.emit("JL", lab)
+            self.status()
+        self.emit("STORE8", "-", "-", 1, "V__base", "r0")
+        self.restore()
+        self.emit("LOAD8", "r0", "-", "-", 1, "V__base"); self.store(x, 0)
+
+    def s_wait(self, s):                   # X: the status of the program started as E, once it ends
+        _, x, e, line = s
+        self.ex(e); self.emit("STORE8", "-", "-", 1, "V__n", "r0")
+        self.save()
+        lab, tail = self.fail(f"line {line}: there is no such program to wait for\n".encode()); self.tails.append(tail)
+        self.emit("LOAD8", "r7", "-", "-", 1, "V__n"); self.emit("SET", "r6", "V__st+16"); self.emit("SET", "r2", 0); self.emit("SET", "r10", 0)
+        self.emit("SET", "r0", 61); self.emit("SYS"); self.emit("CMPI", "r0", 0); self.emit("JL", lab)
+        self.status()
+        self.emit("STORE8", "-", "-", 1, "V__base", "r0")
+        self.restore()
+        self.emit("LOAD8", "r0", "-", "-", 1, "V__base"); self.store(x, 0)
 
     def mmap(self, lab):                   # r0 = room for V__n bytes (at least 1), zeroed
         self.emit("LOAD8", "r6", "-", "-", 1, "V__n")

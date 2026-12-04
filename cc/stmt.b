@@ -150,6 +150,10 @@ act stmt {
   else when k == 40 { do s_say }
   else when k == 41 { do s_do }
   else when k == 43 { do s_drop }
+  else when k == 44 { do s_run }
+  else when k == 45 { do s_wait }
+  else when k == 46 { do s_pause }
+  else when k == 47 { do s_dir }
   else when k == 42 {
     ex_e = N2[s]  do ex
     text Z "COPY r7 r0"  do e_line  text Z "SET r0 231"  do e_line  text Z "SYS"  do e_line
@@ -455,20 +459,144 @@ act log2w {
   lg = 0  when WW[lw] == 2 { lg = 1 }  when WW[lw] == 4 { lg = 2 }  when WW[lw] == 8 { lg = 3 }
 }
 
-act s_drop {  ; the file is gone: unlinked; one that was not there is gone already
+act s_drop {  ; the file is gone: unlinked (an empty directory: removed); one that was not there is gone already
   shares el flab fstat lhint mline po_p sn0
-  local s lab done
+  local s lab done notdir
   s = sn0
   do save
   po_p = N2[s]  mline = NLN[s]  do pathof
   mline = NLN[s]  text Z "cannot drop that file"  do msg_line  do msg_nl
   fstat = 1  do fail  lab = flab
   lhint = 0  do label  done = el
+  lhint = 0  do label  notdir = el
   text Z "SET r0 87"  do e_line  text Z "SYS"  do e_line
+  text Z "CMPI r0 -21"  do e_line  text Z "JNE"  el = notdir  do e_jmp
+  text Z "SET r0 84"  do e_line  text Z "SYS"  do e_line
+  el = notdir  do e_def
   text Z "CMPI r0 -2"  do e_line  text Z "JE"  el = done  do e_jmp
   text Z "CMPI r0 0"  do e_line  text Z "JL"  el = lab  do e_jmp
   el = done  do e_def
   do restore
+}
+
+act s_dir {  ; a directory there (one that is there already stays)
+  shares el flab fstat lhint mline po_p sn0
+  local s lab done
+  s = sn0
+  do save
+  po_p = N2[s]  mline = NLN[s]  do pathof
+  mline = NLN[s]  text Z "cannot make that directory"  do msg_line  do msg_nl
+  fstat = 1  do fail  lab = flab
+  lhint = 0  do label  done = el
+  text Z "SET r6 493"  do e_line  text Z "SET r0 83"  do e_line  text Z "SYS"  do e_line
+  text Z "CMPI r0 -17"  do e_line  text Z "JE"  el = done  do e_jmp
+  text Z "CMPI r0 0"  do e_line  text Z "JL"  el = lab  do e_jmp
+  el = done  do e_def
+  do restore
+}
+
+act s_pause {  ; E milliseconds
+  shares ex_e sn0
+  local s
+  s = sn0
+  ex_e = N2[s]  do ex
+  text Z "STORE8 - - 1 V__n r0"  do e_line
+  do save
+  text Z "LOAD8 r0 - - 1 V__n"  do e_line  text Z "SET r2 0"  do e_line  text Z "SET r1 1000"  do e_line
+  text Z "DIVREM r1"  do e_line  text Z "STORE8 - - 1 V__st r0"  do e_line
+  text Z "SET r1 1000000"  do e_line  text Z "MUL r2 r1"  do e_line  text Z "STORE8 - - 1 V__st+8 r2"  do e_line
+  text Z "SET r7 V__st"  do e_line  text Z "SET r6 0"  do e_line  text Z "SET r0 35"  do e_line  text Z "SYS"  do e_line
+  do restore
+}
+
+act s_status {  ; r0: the status wait4 left at V__st+16, as an exit status (128 + a signal)
+  shares el lhint
+  local sig done
+  lhint = 0  do label  sig = el
+  lhint = 0  do label  done = el
+  text Z "LOAD4 r0 - - 1 V__st+16"  do e_line  text Z "COPY r1 r0"  do e_line  text Z "ANDI r1 127"  do e_line
+  text Z "CMPI r1 0"  do e_line  text Z "JNE"  el = sig  do e_jmp
+  text Z "SHRI r0 8"  do e_line  text Z "ANDI r0 255"  do e_line  text Z "JMP"  el = done  do e_jmp
+  el = sig  do e_def  text Z "COPY r0 r1"  do e_line  text Z "ADDI r0 128"  do e_line
+  el = done  do e_def
+}
+
+act s_run {  ; X: the program W names run (its status) or started (its id); W holds its arguments, each ending in a 0
+  ; byte, the first the program's path
+  shares el flab fstat lhint lname lr mline pc po_p psym sn0 sname sr sym
+  local s lab child parent top nxt go bad
+  s = sn0
+  do save
+  mline = NLN[s]  text Z "cannot run that program"  do msg_line  do msg_nl
+  fstat = 1  do fail  lab = flab
+  when N5[s] == 1 {
+    po_p = N3[s]  mline = NLN[s]  do pathof
+    text Z "STORE8 - - 1 V__st+24 r7"  do e_line
+  }
+  psym = N2[s]  pc = 64  do prefixed
+  lr = 0  lname = sym  do load
+  text Z "STORE8 - - 1 V__base r0"  do e_line
+  psym = N2[s]  pc = 35  do prefixed
+  lr = 0  lname = sym  do load
+  text Z "STORE8 - - 1 V__n r0"  do e_line
+  lhint = 0  do label  child = el
+  lhint = 0  do label  parent = el
+  lhint = 0  do label  top = el
+  lhint = 0  do label  nxt = el
+  lhint = 0  do label  go = el
+  text Z "SET r0 57"  do e_line  text Z "SYS"  do e_line
+  text Z "CMPI r0 0"  do e_line  text Z "JL"  el = lab  do e_jmp
+  text Z "JE"  el = child  do e_jmp  text Z "JMP"  el = parent  do e_jmp
+  ; the child: its output to the place, its arguments on its own stack, then the program
+  el = child  do e_def
+  lhint = 0  do label  bad = el
+  when N5[s] == 1 {
+    text Z "LOAD8 r7 - - 1 V__st+24"  do e_line  text Z "SET r6 577"  do e_line  text Z "SET r2 420"  do e_line
+    text Z "SET r0 2"  do e_line  text Z "SYS"  do e_line  text Z "CMPI r0 0"  do e_line  text Z "JL"  el = bad  do e_jmp
+    text Z "COPY r7 r0"  do e_line  text Z "SET r6 1"  do e_line  text Z "SET r0 33"  do e_line  text Z "SYS"  do e_line
+    text Z "SET r6 2"  do e_line  text Z "SET r0 33"  do e_line  text Z "SYS"  do e_line
+  }
+  text Z "SET r1 0"  do e_line  text Z "PUSH r1"  do e_line  text Z "COPY r12 r4"  do e_line
+  text Z "LOAD8 r3 - - 1 V__base"  do e_line  text Z "LOAD8 r13 - - 1 V__n"  do e_line
+  el = top  do e_def  text Z "CMPI r13 0"  do e_line  text Z "JE"  el = go  do e_jmp
+  text Z "SUBI r13 1"  do e_line
+  text Z "CMPI r13 0"  do e_line  text Z "JE"  el = nxt  do e_jmp
+  text Z "LOAD1 r1 r3 r13 1 -1"  do e_line  text Z "CMPI r1 0"  do e_line  text Z "JNE"  el = top  do e_jmp
+  el = nxt  do e_def
+  text Z "COPY r1 r3"  do e_line  text Z "ADD r1 r13"  do e_line  text Z "PUSH r1"  do e_line  text Z "JMP"  el = top  do e_jmp
+  el = go  do e_def
+  text Z "COPY r6 r4"  do e_line  text Z "LOAD8 r7 r4 - 1 0"  do e_line  text Z "COPY r2 r12"  do e_line
+  text Z "SET r0 59"  do e_line  text Z "SYS"  do e_line
+  el = bad  do e_def  text Z "SET r7 127"  do e_line  text Z "SET r0 60"  do e_line  text Z "SYS"  do e_line
+  ; this program: its id, or its status once it ends
+  el = parent  do e_def
+  when N4[s] == 1 {
+    text Z "COPY r7 r0"  do e_line  text Z "SET r6 V__st+16"  do e_line  text Z "SET r2 0"  do e_line  text Z "SET r10 0"  do e_line
+    text Z "SET r0 61"  do e_line  text Z "SYS"  do e_line  text Z "CMPI r0 0"  do e_line  text Z "JL"  el = lab  do e_jmp
+    do s_status
+  }
+  text Z "STORE8 - - 1 V__base r0"  do e_line
+  do restore
+  text Z "LOAD8 r0 - - 1 V__base"  do e_line
+  sname = N1[s]  sr = 0  do store
+}
+
+act s_wait {  ; X: the status of the program started as E, once it ends
+  shares el ex_e flab fstat mline sn0 sname sr
+  local s lab
+  s = sn0
+  ex_e = N2[s]  do ex
+  text Z "STORE8 - - 1 V__n r0"  do e_line
+  do save
+  mline = NLN[s]  text Z "there is no such program to wait for"  do msg_line  do msg_nl
+  fstat = 1  do fail  lab = flab
+  text Z "LOAD8 r7 - - 1 V__n"  do e_line  text Z "SET r6 V__st+16"  do e_line  text Z "SET r2 0"  do e_line  text Z "SET r10 0"  do e_line
+  text Z "SET r0 61"  do e_line  text Z "SYS"  do e_line  text Z "CMPI r0 0"  do e_line  text Z "JL"  el = lab  do e_jmp
+  do s_status
+  text Z "STORE8 - - 1 V__base r0"  do e_line
+  do restore
+  text Z "LOAD8 r0 - - 1 V__base"  do e_line
+  sname = N1[s]  sr = 0  do store
 }
 
 act s_take {

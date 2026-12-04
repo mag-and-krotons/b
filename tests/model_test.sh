@@ -9,8 +9,8 @@ set -e
 store=$1; cb=$2
 here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-sh "$here/build.sh" "$here/send.b" "$work/send"
-sh "$here/build.sh" "$here/receive.b" "$work/receive"
+"$here/bin/b" "$here/send.b" "$work/send"
+"$here/bin/b" "$here/receive.b" "$work/receive"
 ok=0; bad=0
 check() {      # state message label [still]
   "$cb" send "$1" "$2" "$work/c.bm" $4 > /dev/null

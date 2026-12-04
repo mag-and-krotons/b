@@ -8,8 +8,8 @@ set -e
 store=$1; cb=$2
 here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-sh "$here/build.sh" "$here/ssend.b" "$work/ssend"
-sh "$here/build.sh" "$here/sreceive.b" "$work/sreceive"
+"$here/bin/b" "$here/ssend.b" "$work/ssend"
+"$here/bin/b" "$here/sreceive.b" "$work/sreceive"
 ok=0; bad=0
 names=$(cd "$store" && ls *.cnt | sed 's/\.cnt$//')
 pick() { echo "$names" | head -n "$1"; }

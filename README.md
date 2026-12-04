@@ -4,14 +4,14 @@ Four layers, each built on the one before, with no C compiler, assembler, linker
 
 | layer | file | what it is |
 |---|---|---|
-| the language | `bcc.b` (with `cc/`), built by itself; `bcc.py` started it | B: wholes, positions, walks that only add, closing, the remainder, acts with names of their own. Compiles to the B assembly. |
-| the assembly | `bas.b`, built by B; `bas.py` started it | the same acts one level down (`WALK` is a walk's step; `DIVREM` gives the remainder), assembled byte by byte into a static ELF executable that talks to Linux only through `SYS`. |
+| the language | `b.b` (with `cc/`), built by itself into `bin/b`; `bcc.py` started it | B: wholes, positions, walks that only add, closing, the remainder, acts with names of their own; files, directories and other programs run. Compiles to the B assembly. |
+| the assembly | `as/`, in `bin/b` with the language; `bas.py` started it | the same acts one level down (`WALK` is a walk's step; `DIVREM` gives the remainder), assembled byte by byte into a static ELF executable that talks to Linux only through `SYS`. |
 | the kernel | `count.b` | SPEC section 2 (the counts, the `.cnt` file and the source's name), in B. |
 | the model | `reader.b`, `coder.b`; `send.b`, `receive.b`, `ssend.b`, `sreceive.b` | SPEC sections 4, 4.1, 4.2 and 5: a reader with its own state, moved by every symbol it reads, and only the remainder carried forward. |
 | the node | `meet.b` (with `counts.b`, `sha512.b`, `ed25519.b`) | SPEC section 7: two nodes meet, prove who they are, give each other what the other lacks as remainder against what both hold, and leave in the same state. Meets C nodes and B nodes alike. |
 
-    sh build.sh count.b count                       # B -> B assembly -> machine code, by bin/bcc and bin/bas
-    bin/bcc count.b count.s && bin/bas count.s count   # the same, by hand
+    bin/b count.b count                             # B -> B assembly -> machine code, in one B program
+    bin/b bcc.b bcc && ./bcc count.b count.s        # the B assembly itself, to read (bas.b assembles it alone)
     ./count text.txt text.cnt                       # prints the source's name
     ./send state.cnt message out.bm [still]         # only the remainder travels
     ./receive state.cnt out.bm message [still]      # refuses a message read against another state
@@ -22,13 +22,17 @@ Four layers, each built on the one before, with no C compiler, assembler, linker
     ./bmeet STORE known                             #   or meet everyone it knows, until a round changes nothing
     ./bmeet STORE wake                              #   or only make its counts and remainders' texts, for other readers
     ./bmeet STORE ask QUERY                         #   or say where the text in QUERY stands in what it holds
-    sh tests/run.sh                                 # B by itself: from nothing, the language, every reading, two nodes
-    sh tests/run.sh STORE C_B                       # and against a store and the C kernel's b (BeTeR-Kernel, b/)
+    bin/b tests/self.b self && ./self               # B checked by itself: nothing but bin/b and this repository
+    sh tests/run.sh STORE C_B                       # B against C's kernel and store (C's world, so in the shell)
 
-B builds B: `bin/bcc` and `bin/bas` are `bcc.b` and `bas.b`, built by themselves. `bcc.py` and `bas.py` built them
-once and are kept to start that again from nothing (stage 0): `build.sh` uses them only if `bin/` is missing. Since
-acts got registers (below), `bcc.b` writes better code than `bcc.py`; `bcc.py` still compiles `bcc.b` correctly, and
-the compiler it makes then rebuilds itself into today's. The language reference is at the top of `bcc.py`, the assembly's at the top of `bas.py`.
+B builds B: `bin/b` is `b.b`, the compiler (`cc/`) and the assembler (`as/`) in one program, the assembly passed in
+memory, built by itself. `bcc.b` and `bas.b` are the same parts as two programs, to see the assembly. `bcc.py` built
+B once and is kept to start it again from nothing (`python3 bcc.py b.b -o bin/b`); nothing else uses it.
+
+B stands alone: it builds itself, runs its programs (`run`, `start`, `wait`), makes and drops files and directories
+(`give`, `drop`, `dir`), waits (`pause`), and checks itself (`tests/self.b`): B rebuilt to the same bytes, the
+language, the structure, a store of the repository's texts, every reading, and nodes meeting, waking and asked, every
+program built by `bin/b` and run by B, every file compared by B. No shell, no Python, no tool but Linux itself. The language reference is at the top of `bcc.py`, the assembly's at the top of `bas.py`.
 
 ## Verified
 

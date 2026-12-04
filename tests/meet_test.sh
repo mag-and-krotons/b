@@ -8,7 +8,7 @@ set -e
 store=$(cd "$1" && pwd); cb=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-sh "$here/build.sh" "$here/meet.b" "$work/bmeet"
+"$here/bin/b" "$here/meet.b" "$work/bmeet"
 names=$(cd "$store" && ls *.cnt | sed 's/\.cnt$//')
 ok=0; bad=0
 fill() { mkdir -p "$1"; for nm in $(echo "$names" | sed -n "$2"); do cp "$store/$nm.cnt" "$store/$nm.txt" "$1/"; done; }

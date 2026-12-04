@@ -257,8 +257,20 @@ act scan {  ; list sc_l at weight sc_w, into the dict [ub, ue) and the set [wb, 
     s = LP[N1[l] + i]
     k = NK[s]
     when k == 31 { sc_l = N5[s]  sc_w = w  do scan  next }
-    when k == 26 or k == 38 or k == 28 or k == 43 {
-      when k == 38 { where = N3[s] } else { where = N2[s] }
+    when k == 44 {
+      wname = N1[s]  do w_add
+      uname = N1[s]  uw = w  do u_add
+      psym = N2[s]  pc = 64  do prefixed  uname = sym  uw = w  do u_add
+      psym = N2[s]  pc = 35  do prefixed  uname = sym  uw = w  do u_add
+    }
+    when k == 45 {
+      wname = N1[s]  do w_add
+      uname = N1[s]  uw = w  do u_add
+      ue_n = N2[s]  ue_w = w  do uses_e
+    }
+    when k == 46 { ue_n = N2[s]  ue_w = w  do uses_e }
+    when k == 26 or k == 38 or k == 28 or k == 43 or k == 47 or (k == 44 and N5[s] == 1) {
+      when k == 38 or k == 44 { where = N3[s] } else { where = N2[s] }
       when NK[where] == 50 { ue_n = N2[where]  ue_w = w  do uses_e }
       else { psym = N1[where]  pc = 64  do prefixed  uname = sym  uw = w  do u_add }
     }

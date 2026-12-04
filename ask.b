@@ -160,13 +160,13 @@ act ask_read {  ; the query in KNT. Standing at a place, one step ahead: the nex
   akend = 0
   akg = 0
   akread = 0
-  run = 0
+  srun = 0
   g = 0
   make AKR #KNT + 1
   make AKG #KNT + 1
   walk p from 0 to #KNT {
     ahead = 0
-    when run > 0 and g + 1 < #AT and AT[g + 1] == KNT[p] { ahead = 1  g += 1  run += 1  akread += 1 }
+    when srun > 0 and g + 1 < #AT and AT[g + 1] == KNT[p] { ahead = 1  g += 1  srun += 1  akread += 1 }
     when ahead == 0 {
       got = 0
       v = 0
@@ -178,16 +178,16 @@ act ask_read {  ; the query in KNT. Standing at a place, one step ahead: the nex
         do ask_slot
         when akf == 1 { got = 1  v = AKV[aks] }
       }
-      run = 0
+      srun = 0
       when got == 1 and AT[v - 1] == KNT[p] {
         akread += 1
         g = v - 1
-        run = 1
-        walk { close when run > p or run > g  close when AT[g - run] != KNT[p - run]  run += 1 }
+        srun = 1
+        walk { close when srun > p or srun > g  close when AT[g - srun] != KNT[p - srun]  srun += 1 }
       }
     }
-    AKR[p] = run
+    AKR[p] = srun
     AKG[p] = g
-    when run > 0 and run >= akrun { akrun = run  akg = g  akend = p }
+    when srun > 0 and srun >= akrun { akrun = srun  akg = g  akend = p }
   }
 }

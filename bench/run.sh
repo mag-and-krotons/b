@@ -1,6 +1,6 @@
 #!/bin/sh
 # run.sh TEXTFILE [RUNS]: B against gcc on eight kinds of work, each written the same way in both (NAME.b, NAME.c).
-# B is built by B (../build.sh: bin/bcc, bin/bas); C by gcc -O2, -O3, and -O3 -march=native. Every build must print
+# B is built by B (../bin/b); C by gcc -O2, -O3, and -O3 -march=native. Every build must print
 # the same result, or its time does not count. Times are the best of RUNS (default 3), runs alternating; memory is
 # the peak resident size. Writes RESULTS.md beside this script.
 set -e
@@ -25,7 +25,7 @@ EOF
 
 echo "building ..."
 while IFS='|' read -r n a what; do
-  sh "$here/../build.sh" "$here/$n.b" "$work/$n.B"
+  "$here/../bin/b" "$here/$n.b" "$work/$n.B"
   gcc -O2 -o "$work/$n.O2" "$here/$n.c"
   gcc -O3 -o "$work/$n.O3" "$here/$n.c"
   gcc -O3 -march=native -o "$work/$n.N" "$here/$n.c"
