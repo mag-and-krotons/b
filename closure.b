@@ -5,8 +5,8 @@
 ; of its positions, which symbols stand where its own walks close in the whole. Nothing is counted: a symbol is read
 ; where its walks close.
 ;
-;   closure WHOLE TEXT K      walks of K symbols first (1 .. 12), then shorter, down to 1: each position read at the
-;                             longest walk that closes
+;   closure WHOLE TEXT K      walks of K symbols first, then shorter, down to 1: each position read at the longest
+;                             walk that closes. Up to 4, a walk's remainder is its stretch alone; from 5, stretches fold
 use "band.b"
 
 whole WH u8         ; the whole

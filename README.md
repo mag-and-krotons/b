@@ -327,6 +327,15 @@ read where all closing walks agree). More positions are read to one symbol (79.3
 the right one (67.8 % against 57.5 %), but a single symbol is right less often (85.5 % against 90.2 %), at 10 % of
 positions the closing walks agree on no symbol at all, and it takes 12.3 s and 788 MB against 1.6 s and 100 MB.
 
+Four is the structure's exact span: a walk's remainder is four whole numbers, and over the 1,000,000 symbols held every
+stretch of 1 to 4 symbols has a remainder of its own (74,242 stretches of 4, 74,242 remainders), while from 5 on
+different stretches fold onto one remainder (3.9 % at 5, 1.1 % at 6, 5.4 % at 7), a fifth step coming back onto the
+first and third (zeta^4 = zeta^2 - 1). Walks of up to 4 each side read as well as up to 6 (88.6 % among those met;
+90.3 % where one symbol is met). The folding does not make the walks disagree: with every side held to 4, 9.0 % of
+positions still have walks closing in the whole on no common symbol. There the stretch before and the stretch after
+each stand in the whole, but never around the same symbol: the text holds a combination the whole does not, its
+remainder against what is held.
+
 ## The plan
 
 `PLAN.md`: where B stands, what decides whether it lasts, and the phases (a frozen corpus and the reader's benchmark,
