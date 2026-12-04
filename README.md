@@ -359,6 +359,14 @@ those met, prose alone takes 213,605 bytes (3.42 bits a symbol) against reading 
 189,054 against 59,187. The reading's certainty comes from both sides being in view, which carrying in order never has;
 carrying stays with the reader that counts.
 
+## The node knows what it takes (`know.b`)
+
+At each meeting a node reads everything it holds onto the structure (`know.b`: walks of 4 down to 1 each side, as
+`grow.b`), and reads every source it takes against it: known where one symbol stands there and it is the symbol, new
+where no walk closes. It says so for each source and for the meeting, and what it took stands in what it knows from
+then on. The meeting itself is unchanged (the same bytes, the same state). Two nodes holding 30 and 44 of the store's
+68 sources: one took 154,359 symbols, 88.3 % known, 596 new; one source of 26,394 symbols had a single new one.
+
 ## The plan
 
 `PLAN.md`: where B stands, what decides whether it lasts, and the phases (a frozen corpus and the reader's benchmark,

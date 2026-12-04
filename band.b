@@ -5,7 +5,7 @@
 ;
 ;   bpos     bn -> bp, bq                  the position of n: (n mod 3, n mod 4)
 ;   bnum     bp, bq -> bn                  the one n in 0 .. 11 with that position
-;   btake    bn, bm -> bn                  n with m taken away: n and the rest of m's lap (no going below)
+;   btake    bn, bw -> bn                  n with w taken away: n and the rest of w's lap (no going below)
 ;   bturn    z0 z1 z2 z3 -> times zeta
 ;   bstep    z0..z3, bv, bd -> w0..w3      the walk's sum w, plus bv turned by zeta^bd
 ;   bwalk    W[0 .. bk) -> w0..w3          a walk's remainder: W[d] turned by zeta^(d + 1), summed
@@ -26,8 +26,8 @@ act bnum {  ; the one n in 0 .. 11: walk the band until both agree
 }
 
 act btake {  ; n - m as n + (12 - m mod 12), mod 12: taking away by adding the rest of the lap
-  shares bm bn
-  bn = (bn + 12 - bm % 12) % 12
+  shares bn bw
+  bn = (bn + 12 - bw % 12) % 12
 }
 
 act bturn {  ; times zeta: each coordinate moves up one; zeta^4 comes back as zeta^2 - 1

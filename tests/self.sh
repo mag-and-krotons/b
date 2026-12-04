@@ -107,6 +107,7 @@ wait
 sa=$(grep -o 'state [0-9a-f]\{16\}' "$w/l.log" | tail -1); sb=$(grep -o 'state [0-9a-f]\{16\}' "$w/r.log" | tail -1)
 [ -n "$sa" ] && [ "$sa" = "$sb" ] || { cat "$w/l.log" "$w/r.log"; fail "the two nodes did not reach one state ($sa, $sb)"; }
 grep -q "skipping $bad.cnt: its content does not match its name" "$w/l.log" || fail "a source under another name was not skipped"
+grep -q "^  took [0-9]* symbols: [0-9]* known" "$w/r.log" || fail "the node did not say what it knew of what it took"
 [ ! -e "$w/n2/$bad.cnt" ] || fail "a source under another name was given"
 rm "$w/n1/$bad.cnt" "$w/n1/$bad.txt"
 for d in "$w/n1" "$w/n2"; do
@@ -115,7 +116,7 @@ for d in "$w/n1" "$w/n2"; do
     cmp -s "$f" "$w/store/$nm.cnt" && cmp -s "$d/$nm.txt" "$w/store/$nm.txt" || fail "$d/$nm differs from the original"
   done
 done
-echo "two B nodes met: one ${sa}, each holding all $n sources, every file its original; a source under another name skipped"
+echo "two B nodes met: one ${sa}, each holding all $n sources, every file its original; a source under another name skipped; $(grep -o 'took [0-9]* symbols: [0-9]* known ([0-9]* per thousand)' "$w/r.log")"
 
 # ---- 6. one node listening, several arriving ----
 third=$((n / 3)); two=$((2 * third))

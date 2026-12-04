@@ -21,7 +21,7 @@ say "band: home first at ", n, "\n"
 
 ; taking away by adding the rest of the lap: n - m + m = n, for every pair
 ok = 0
-walk a from 0 to 12 { walk b from 0 to 12 { bn = a  bm = b  do btake  when (bn + b) % 12 == a { ok += 1 } } }
+walk a from 0 to 12 { walk b from 0 to 12 { bn = a  bw = b  do btake  when (bn + b) % 12 == a { ok += 1 } } }
 say "taking away: ", ok, " of 144 pairs come back\n"
 
 ; the twist: home after how many turns; which turn is a quarter, which a third

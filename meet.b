@@ -14,6 +14,7 @@
 use "coder.b"
 use "counts.b"
 use "ed25519.b"
+use "know.b"
 
 whole ARG u8
 whole SDIR0 u8      ; the store's directory and a 0 byte
@@ -69,6 +70,7 @@ act decimal {  ; dv: ARG read as a decimal number
 
 ; ---- the store ----
 whole FNM u8        ; a file's name, to say it
+whole HX u8
 
 act cnt_name {  ; cn: the name TMP's counts give (as the reader names a source: n, m, K, O, S, C per order); cok: 0 if
   ; TMP is too short for the tables it says it holds
@@ -105,6 +107,7 @@ act load_store {  ; the sources held: every NAME.cnt whose counts give NAME (any
   list DL from path SDIR0
   make NL 4096
   make FNM 24
+  text HX "0123456789abcdef"
   nhold = 0
   haskey = 0
   haspeers = 0
@@ -284,7 +287,7 @@ act save_peers {
 ; ---- the meeting ----
 act meeting {
   shares cname cpos fclose fshort ftwo growing hc hv link mn n nhold nmw nord np nsrc op reading sdir sfx state stexts
-  shares gave got vok
+  shares gave got knc kncap knd knk knn vok
   ; 1. a challenge each way
   random CH1 32
   pass CH1 32 to link
@@ -376,6 +379,15 @@ act meeting {
   when TA[95] >= 7 { reading = 7 }
   when TA[95] >= 8 { reading = 8 }
   do open_sources
+  ; what this node knows: every text it holds, on the structure (know.b), to read what it takes against
+  kncap = 0
+  walk ni from 0 to nhold { nmw = NL[ni]  sfx = 1  do source_path  take KNT from path PW  kncap += #KNT }
+  kncap += 1
+  do know_start
+  walk ni from 0 to nhold { nmw = NL[ni]  sfx = 1  do source_path  take KNT from path PW  do know_hold }
+  took = 0
+  tknown = 0
+  tnew = 0
   ; 5. each gives what the other lacks; the lower id first
   first = 0
   walk j from 0 to 64 {
@@ -440,6 +452,15 @@ act meeting {
         give CS n to path PW
         GOT[got] = sid
         got += 1
+        ; what of it this node knew, and what is new to it; from now on it knows it
+        make KNT n
+        walk j from 0 to n { KNT[j] = CS[j] }
+        do know_read
+        took += knn
+        tknown += knk
+        tnew += knd
+        walk j from 0 to 12 { FNM[j] = HX[(sid >> (60 - 4 * j)) & 15] }
+        say "    took ", raw FNM 12, ": ", knn, " symbols, ", knk, " known, ", knd, " new\n"
       }
     }
   }
@@ -478,6 +499,7 @@ act meeting {
   say raw TI 12
   say " (proved): gave ", gave, ", got ", got, " sources; ", wire, " bytes from me on the wire; I now know ", np, " peers; reading ", reading, "\n"
   say "  state ", hex after 16, " (", #NOW, " sources)\n"
+  when took > 0 { say "  took ", took, " symbols: ", tknown, " known (", 1000 * tknown / took, " per thousand), ", tnew, " new (", 1000 * tnew / took, " per thousand)\n" }
 }
 
 ; ---- the node ----
