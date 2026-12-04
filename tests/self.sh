@@ -152,19 +152,34 @@ done
 echo "a node woken from its texts and remainders: the same ${s0}, every source given exactly (text and counts), at rest again"
 # asking: a query joined from a line of know.b and a line of band.b stands as those two parts, each where it is, and what
 # follows is band.b's text after its line; words held nowhere stand nowhere
-kn=$("$w/count" "$here/know.b" "$w/kn.cnt"); kl=$(grep -n '^act know_slot {' "$here/know.b" | cut -d: -f1)
-bn=$("$w/count" "$here/band.b" "$w/bn.cnt"); bl=$(grep -n '^act bturn {' "$here/band.b" | cut -d: -f1)
-printf 'act know_slot {act bturn {' > "$w/q"
+kn=$("$w/count" "$here/know.b" "$w/kn.cnt"); kl=$(grep -n '^act know_put {' "$here/know.b" | cut -d: -f1)
+bn=$("$w/count" "$here/band.b" "$w/bn.cnt"); bl=$(grep -n '^act bhome {' "$here/band.b" | cut -d: -f1)
+printf 'act know_put {act bhome {' > "$w/q"
 "$w/meet" "$w/n1" ask "$w/q" > "$w/a.log"
-grep -q "in 2 parts; 0 stand nowhere" "$w/a.log" && grep -q "\"act know_slot {\"  15 symbols, in ${kn%????} at line $kl\$" "$w/a.log" \
-  && grep -q "\"act bturn {\"  11 symbols, in ${bn%????} at line $bl\$" "$w/a.log" || { cat "$w/a.log"; fail "a query of two held lines did not stand as them"; }
+grep -q "; 0 stand nowhere" "$w/a.log" && grep -q "\"act know_put {\"  14 symbols, in ${kn%????} at line $kl\$" "$w/a.log" \
+  && grep -q "\"act bhome {\"  11 symbols, in ${bn%????} at line $bl\$" "$w/a.log" || { cat "$w/a.log"; fail "a query of two held lines did not stand as them"; }
 sed -n "${bl},$((bl + 1))p" "$here/band.b" | cut -c12- | head -1 > "$w/want"; sed -n "$((bl + 1))p" "$here/band.b" >> "$w/want"
-sed -n '/what follows there/,$p' "$w/a.log" | sed -n 2,3p > "$w/got"
+sed -n '/what follows, from/,$p' "$w/a.log" | sed -n 2,3p > "$w/got"
 cmp -s "$w/want" "$w/got" || { cat "$w/a.log"; fail "what follows is not the held text after where the query ends"; }
+# a query ending where band.b ends: what follows passes elsewhere, each symbol from a held text, the stretch from where
+# it begins there verbatim in that text
+tail -c 60 "$here/band.b" > "$w/q"
+"$w/meet" "$w/n1" ask "$w/q" > "$w/a.log"
+from=$(sed -n 's/^  what follows, from \([0-9a-f]\{12\}\) at line \([0-9]*\).*/\1 \2/p' "$w/a.log")
+[ -n "$from" ] && [ "${from%% *}" != "${bn%????}" ] || { cat "$w/a.log"; fail "what follows the end of a held text did not pass elsewhere"; }
+python3 - "$w/a.log" "$w/ref" ${from%% *} <<'PY' || { cat "$w/a.log"; fail "what follows is not held text"; }
+import sys, glob
+log = open(sys.argv[1], 'rb').read()
+i = log.index(b'what follows, from '); i = log.index(b'\n', i) + 1
+j = log.find(b'\n  after ', i)
+ans = log[i:j if j >= 0 else len(log)].rstrip(b'\n')
+src = open(glob.glob(sys.argv[2] + '/' + sys.argv[3] + '*.txt')[0], 'rb').read()
+sys.exit(0 if len(ans) > 50 and ans in src else 1)
+PY
 printf 'zebra quantum violin' > "$w/q"
-"$w/meet" "$w/n1" ask "$w/q" | grep -q "0 stand in what this node holds" || fail "words held nowhere stood somewhere"
-[ -z "$(ls "$w/n1" | grep '\.cnt$' | grep -v "$bad")" ] || fail "asked, the node did not rest"
-echo "asking a node: a query of two held lines stands as those two parts (know.b $kl, band.b $bl), what follows is band.b's own text; words held nowhere stand nowhere"
+"$w/meet" "$w/n1" ask "$w/q" > "$w/a.log"; grep -q "0 stand in what this node holds" "$w/a.log" || fail "words held nowhere stood somewhere"
+[ -z "$(ls "$w/n1" | grep '\.cnt$' | grep -v "$bad")" ] || { ls "$w/n1" | grep "\.cnt$"; fail "asked, the node did not rest"; }
+echo "asking a node: a query of two held lines stands as those lines (know.b $kl, band.b $bl), what follows is band.b's own text; past band.b's end it passes to the held text that agrees longest; words held nowhere stand nowhere"
 
 # ---- 6. one node listening, several arriving ----
 third=$((n / 3)); two=$((2 * third))

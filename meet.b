@@ -768,6 +768,16 @@ act rest_store {  ; every source held as its remainder: its text and counts drop
   }
 }
 
+act place_of {  ; g, a place in AT -> FNM (its source's name, 12 hex digits), ln (its line)
+  shares g ln nhold
+  si = 0
+  walk j from 0 to nhold { when ASB[j] <= g { si = j } }
+  ln = 1
+  walk j from ASB[si] to g { when AT[j] == 10 { ln += 1 } }
+  nm = NL[si]
+  walk j from 0 to 12 { FNM[j] = HX[(nm >> (60 - 4 * j)) & 15] }
+}
+
 ; ---- the node ----
 name SDIR from arg 1
 make SDIR0 #SDIR + 1
@@ -817,12 +827,7 @@ when ARG[0] == 97 {
     when ends == 1 and p + 1 < n { when AKR[p + 1] == r + 1 { ends = 0 } }
     when ends == 1 {
       g = AKG[p]
-      si = 0
-      walk j from 0 to nhold { when ASB[j] <= g { si = j } }
-      ln = 1
-      walk j from ASB[si] to g { when AT[j] == 10 { ln += 1 } }
-      nmw = NL[si]
-      walk j from 0 to 12 { FNM[j] = HX[(nmw >> (60 - 4 * j)) & 15] }
+      do place_of
       make AT2 r
       walk j from 0 to r {
         c = AQ[p + 1 - r + j]
@@ -832,18 +837,28 @@ when ARG[0] == 97 {
       say "  \"", raw AT2 r, "\"  ", r, " symbols, in ", raw FNM 12, " at line ", ln, "\n"
     }
   }
-  ; what follows: from where the query's end stands
+  ; what follows: each next symbol from the place where all said so far stands longest (ask_follow)
   when n > 0 and AKR[n - 1] >= 6 {
-    st = AKG[n - 1] + 1
-    when AT[st] != 0 {
-      e = st
-      walk { close when AT[e] == 0 or e - st >= 600  close when e > st + 1 and AT[e] == 10 and AT[e - 1] == 10  e += 1 }
-      make AQ e - st
-      walk j from st to e { AQ[j - st] = AT[j] }
-      say "  what follows there:\n"
-      say raw AQ e - st
+    make ANS n
+    walk j from 0 to n { ANS[j] = AQ[j] }
+    aklen = 400
+    do ask_follow
+    when #ANS > n {
+      g = akfrom
+      do place_of
+      say "  what follows, from ", raw FNM 12, " at line ", ln
+      when akpass > 0 { say ", passing to ", akpass, " other places" }
+      say ":\n"
+      make AQ #ANS - n
+      walk j from n to #ANS { AQ[j - n] = ANS[j] }
+      say raw AQ #ANS - n
       say "\n"
-    } else { say "  its end stands where a held text ends: nothing follows\n" }
+      walk pi from 0 to akpass {
+        g = APG[pi]
+        do place_of
+        say "  after ", APS[pi], " symbols it passes to ", raw FNM 12, " at line ", ln, "\n"
+      }
+    } else { say "  nothing held follows it\n" }
   } else { say "  its end stands nowhere: nothing this node holds follows it\n" }
   do rest_store
   end 0
