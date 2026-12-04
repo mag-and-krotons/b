@@ -40,6 +40,8 @@ whole SHMARK u64    ; per name: 1 + the act that shares it
 whole OWNR u64      ; per own name: 1 + the act that reads it (and on which line), 1 + the act that writes it
 whole OWNRL u64
 whole OWNW u64
+whole OWNF u64      ; per own name: 1 + the act that reads it before anything writes it there (and the line)
+whole OWNFL u64
 
 act perr {
   shares tp
@@ -167,7 +169,7 @@ act p_place {  ; rn: arg E or path P
 
 act p_stmt {
   shares curact f1 f2 f3 f4 f5 fl ix_w kk lfrom lsp mg_a mg_b mg_d mg_line nacts nalp rn sym tp want
-  local line k w a b c v body other from0 ln0 step
+  local line k w a b c v body other from0 ln0 step tw
   line = TLINE[tp]
   rn = 0
   when TK[tp] == 4 {
@@ -206,6 +208,10 @@ act p_stmt {
         so = ALP[jo]
         when OWNR[so] == curact and OWNW[so] != curact {
           say "line ", OWNRL[so], ": an act reads a name it never writes: it is the act's own and has no value (share it if it is the program's)\n"
+          end 1
+        }
+        when OWNF[so] == curact and OWNW[so] == curact {
+          say "line ", OWNFL[so], ": an act reads a name before it writes it: it is the act's own, so the first reading finds no value (share it if it is the program's)\n"
           end 1
         }
       }
@@ -408,6 +414,7 @@ act p_stmt {
   } else when TK[tp] == 3 {
     do take_name
     w = sym
+    tw = 0
     when TK[tp] == 5 and (TV[tp] == 43 or TV[tp] == 48) {
       when WW[w] == 0 { say "line ", line, ": no whole so named\n"  end 1 }
       ix_w = w
@@ -416,14 +423,18 @@ act p_stmt {
     } else {
       sym = w
       do vname
-      when curact > 0 { OWNW[sym] = curact }
+      tw = sym
       kk = 2  f1 = sym  fl = 0  do nd
       a = rn
     }
     when TK[tp] != 5 or TV[tp] < 30 or TV[tp] > 32 { say "line ", line, ": expected =, += or -=\n"  end 1 }
     k = TV[tp]
     tp += 1
+    ; += and -= read the name first; what is written is written once the value is read
+    when tw != 0 and k != 30 and curact > 0 and SYMB[SYO[tw]] == 37 and OWNW[tw] != curact and OWNF[tw] != curact { OWNF[tw] = curact  OWNFL[tw] = line }
+    when tw != 0 and k != 30 and curact > 0 and SYMB[SYO[tw]] == 37 and OWNR[tw] != curact { OWNR[tw] = curact  OWNRL[tw] = line }
     do p_expr  b = rn
+    when tw != 0 and curact > 0 { OWNW[tw] = curact }
     kk = 20  f1 = a  f2 = k  f3 = b  fl = line  do nd
   } else {
     do perr
@@ -648,6 +659,7 @@ act e_primary {
       sym = a
       do vname
       when curact > 0 and SYMB[SYO[sym]] == 37 and OWNR[sym] != curact { OWNR[sym] = curact  OWNRL[sym] = TLINE[tp - 1] }
+      when curact > 0 and SYMB[SYO[sym]] == 37 and OWNW[sym] != curact and OWNF[sym] != curact { OWNF[sym] = curact  OWNFL[sym] = TLINE[tp - 1] }
       kk = 2  f1 = sym  fl = 0  do nd
     }
   } else {

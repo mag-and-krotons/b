@@ -1,7 +1,8 @@
 ; self: B checked by itself, with nothing but this repository and bin/b (run from the repository: bin/b tests/self.b
 ; self && ./self). Every program it checks, it builds with bin/b and runs itself; every file it compares, it reads.
 ;   1. B rebuilds itself: bin/b builds b.b, that builds b.b again: the same bytes, and they are bin/b.
-;   2. The language: first.b (every act once), names.b (an act's names are its own), names_bad.b (refused); the
+;   2. The language: first.b (every act once), names.b (an act's names are its own), names_bad.b and
+;      names_early.b (refused); the
 ;      structure (band.b) as tests/band.expected says; a program run, its status and output read back.
 ;   3. A store made of this repository's own texts: each counted twice, the same bytes and name both times.
 ;   4. Every reading, 1 to 8: messages carried and read back exactly, alone, against one source, against several,
@@ -546,7 +547,10 @@ when sm == 0 { text T "names.b"  do bad }
 do sb0  text T "bin/b"  do arg_t  text T "tests/names_bad.b"  do arg_t  text T "nb"  do arg_w
 text T "o.nb"  do wpath_o  do go
 when st == 0 { text T "names_bad.b: a late share was not refused"  do bad }
-say "the language: every act once as it must be (a program run, its status and output read back); an act's names are its own; a late share refused\n"
+do sb0  text T "bin/b"  do arg_t  text T "tests/names_early.b"  do arg_t  text T "ne"  do arg_w
+text T "o.ne"  do wpath_o  do go
+when st == 0 { text T "names_early.b: an own name read before it is written was not refused"  do bad }
+say "the language: every act once as it must be (a program run, its status and output read back); an act's names are its own; a late share, and an own name read before it is written, refused\n"
 text T "tests/band"  do build
 do sb0  text T "band"  do arg_w  text T "band.out"  do wpath_o  do go
 text T "band.out"  do wpath  text T "tests/band.expected"  do lit_pq  do same_pq

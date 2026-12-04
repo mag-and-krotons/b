@@ -56,6 +56,8 @@ make SHMARK 1 << 20
 make OWNR 1 << 20
 make OWNRL 1 << 20
 make OWNW 1 << 20
+make OWNF 1 << 20
+make OWNFL 1 << 20
 nn = 1
 nlp = 0
 lsp = 0

@@ -98,7 +98,7 @@ class Parser:
         self.wholes = {}
         self.acts = {}
         self.act, self.locals, self.actlocals, self.shared = None, set(), {}, set()
-        self.ownread, self.ownwritten = {}, set()
+        self.ownread, self.ownwritten, self.readfirst = {}, set(), {}
 
     def vname(self, n):                   # a name: in an act, the act's own unless it shares it; else the program's
         if not self.act or n in self.shared:
@@ -165,7 +165,7 @@ class Parser:
                     raise Error(f"line {line}: an act inside an act")
                 self.acts[name] = None
                 self.act, self.locals, self.shared = name, set(), set()
-                self.ownread, self.ownwritten = {}, set()
+                self.ownread, self.ownwritten, self.readfirst = {}, set(), {}
                 self.actlocals[name] = []
                 self.acts[name] = self.block()
                 never = [n for n in self.ownread if n not in self.ownwritten]
@@ -173,6 +173,11 @@ class Parser:
                     n = never[0]
                     raise Error(f"line {self.ownread[n]}: in act {name}, {n} is read but never written: "
                                 f"it is the act's own and has no value (share it if it is the program's)")
+                early = [n for n in self.readfirst if n in self.ownwritten]
+                if early:
+                    n = early[0]
+                    raise Error(f"line {self.readfirst[n]}: in act {name}, {n} is read before it is written: "
+                                f"it is the act's own, so the first reading finds no value (share it if it is the program's)")
                 self.act, self.locals, self.shared = None, set(), set()
                 return None
             if k == "local":
@@ -294,13 +299,25 @@ class Parser:
                     raise Error(f"line {line}: no whole named {name}")
                 target = self.indexed(name)
             else:
-                target = ("var", self.vname(name)); self.ownwritten.add(target[1])
+                target = ("var", self.vname(name))
             op = self.peek()
             if op[0] == "op" and op[1] in ("=", "+=", "-="):
                 self.i += 1
-                return ("set", target, op[1], self.expr(), line)
+                if target[0] == "var" and op[1] != "=":
+                    self.readown(target[1], line)
+                e = self.expr()
+                if target[0] == "var":
+                    self.ownwritten.add(target[1])
+                return ("set", target, op[1], e, line)
             raise Error(f"line {line}: expected =, += or -= after {name}")
         raise Error(f"line {line}: cannot begin a statement with {t[1]!r}")
+
+    def readown(self, v, line):            # an act's own name read: noted, and noted if nothing has written it yet
+        if self.act and v.startswith("%"):
+            if v not in self.ownread:
+                self.ownread[v] = line
+            if v not in self.ownwritten and v not in self.readfirst:
+                self.readfirst[v] = line
 
     def place(self):                      # arg E, or path P (a whole holding the path, ending in a 0 byte)
         if self.at("kw", "path"):
@@ -402,8 +419,7 @@ class Parser:
                     raise Error(f"line {t[2]}: no whole named {t[1]}")
                 return self.indexed(t[1])
             v = self.vname(t[1])
-            if self.act and v.startswith("%") and v not in self.ownread:
-                self.ownread[v] = t[2]
+            self.readown(v, t[2])
             return ("var", v)
         raise Error(f"line {t[2]}: expected a value, found {t[1]!r}")
 
