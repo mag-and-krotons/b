@@ -6,6 +6,8 @@
 ;   bmeet STORE reach A.B.C.D PORT               reach the node at that IPv4 address and port
 ;   bmeet STORE known                            meet every peer it knows, in turn, where each said it can be reached,
 ;                                                and again while a round changed anything
+;   bmeet STORE wake                             rebuild the sources held as their remainder, and leave them so (until
+;                                                the node next rests), for whatever reads the store's files
 ; Each says who it is, where it can be reached, whom it knows and what it holds; each proves it holds the key behind
 ; its id; then each gives what the other lacks, read against what both hold (the remainder only), the lower id first;
 ; each leaves knowing everyone the other knew. A source is accepted only if its own counts give its name.
@@ -45,6 +47,11 @@ whole GOT u64       ; the names received in this meeting, ascending
 whole NOW u64
 whole NL2 u64
 whole GOT2 u64       ; what this node holds after it: what it held merged with what it received
+whole RQ u64        ; sources taken in this meeting to be held as their remainder
+whole RMF u8        ; a remainder file
+whole HVN u64       ; the store at waking: the names whose counts are there, and those held as remainder
+whole RNN u64
+whole RDN u8
 
 ; ---- small acts on bytes ----
 act fixed_path {    ; PW: SDIR/FN and a 0 byte
@@ -287,7 +294,7 @@ act save_peers {
 ; ---- the meeting ----
 act meeting {
   shares cname cpos fclose fshort ftwo growing hc hv link mn n nhold nmw nord np nsrc op reading sdir sfx state stexts
-  shares gave got knc kncap knd knk knn vok
+  shares gave got knc kncap knd knk knn nrq vok
   ; 1. a challenge each way
   random CH1 32
   pass CH1 32 to link
@@ -397,6 +404,8 @@ act meeting {
   gave = 0
   got = 0
   make GOT tn + 1
+  make RQ tn + 1
+  nrq = 0
   walk round from 0 to 2 {
     when (round == 0) == (first == 1) {
       walk ni from 0 to nhold {
@@ -461,6 +470,8 @@ act meeting {
         tnew += knd
         walk j from 0 to 12 { FNM[j] = HX[(sid >> (60 - 4 * j)) & 15] }
         say "    took ", raw FNM 12, ": ", knn, " symbols, ", knk, " known, ", knd, " new\n"
+        ; known almost entirely (9 in 10): held as its remainder against what this node held
+        when nhold > 0 and knn > 0 and 10 * knk >= 9 * knn { RQ[nrq] = sid  nrq += 1 }
       }
     }
   }
@@ -499,7 +510,193 @@ act meeting {
   say raw TI 12
   say " (proved): gave ", gave, ", got ", got, " sources; ", wire, " bytes from me on the wire; I now know ", np, " peers; reading ", reading, "\n"
   say "  state ", hex after 16, " (", #NOW, " sources)\n"
+  when nrq > 0 { do keep_remainders }
   when took > 0 { say "  took ", took, " symbols: ", tknown, " known (", 1000 * tknown / took, " per thousand), ", tnew, " new (", 1000 * tnew / took, " per thousand)\n" }
+}
+
+; ---- sources held as their remainder ----
+; A source this node took that it already knew almost entirely (9 in 10 of its symbols known) is held as its remainder:
+; NAME.rm is the base (how many sources, their names) and the source read against them (reading 8), which is all of it
+; this node did not know. Its text and counts are rebuilt from it when the node wakes, and dropped when it rests.
+
+act dl_name {  ; dv: the name in DL's entry at nb0 (16 hex digits), dok 0 if it is not one
+  shares dok dv hc hv nb0
+  dv = 0
+  dok = 1
+  walk j from 0 to 16 {
+    hc = DL[nb0 + j]
+    do hexdigit
+    when hv == 16 { dok = 0 }
+    dv = (dv << 4) | (hv & 15)
+  }
+}
+
+act dl_scan {  ; HVN (nhv): every NAME.cnt in the store; RNN (nrn): every NAME.rm
+  shares dok dv nb0 nhv nrn
+  list DL from path SDIR0
+  make HVN 4096
+  make RNN 4096
+  nhv = 0
+  nrn = 0
+  q = 0
+  walk {
+    close when q >= #DL
+    nb0 = q + 19
+    ln = 0
+    walk { close when DL[nb0 + ln] == 0  ln += 1 }
+    when ln == 20 and DL[nb0 + 16] == 46 and DL[nb0 + 17] == 99 and DL[nb0 + 18] == 110 and DL[nb0 + 19] == 116 {
+      do dl_name
+      when dok == 1 and nhv < 4096 { HVN[nhv] = dv  nhv += 1 }
+    }
+    when ln == 19 and DL[nb0 + 16] == 46 and DL[nb0 + 17] == 114 and DL[nb0 + 18] == 109 {
+      do dl_name
+      when dok == 1 and nrn < 4096 { RNN[nrn] = dv  nrn += 1 }
+    }
+    q += DL.2[q + 16]
+  }
+}
+
+act as_eight {  ; the state every remainder at rest is read with: reading 8, the sources SL[0 .. nsrc) from the store
+  shares fclose fshort ftwo nord reading sdir stexts
+  sdir = 1
+  stexts = 1
+  reading = 8
+  nord = 6
+  fclose = 12
+  fshort = 3
+  ftwo = 1
+  do open_sources
+}
+
+act keep_remainders {  ; each source in RQ, read against all this node held before the meeting (NL): NAME.rm, once
+  ; its remainder is read back to the very text
+  shares growing n nhold nmw nrq nsrc op sfx state
+  make SL nhold + 1
+  walk ni from 0 to nhold { SL[ni] = NL[ni] }
+  nsrc = nhold
+  do as_eight
+  walk r from 0 to nrq {
+    rn = RQ[r]
+    nmw = rn
+    sfx = 1
+    do source_path
+    take ms from path PW
+    n = #ms
+    make CS n
+    walk j from 0 to n { CS[j] = ms[j] }
+    growing = 1
+    do start_reading
+    do encode
+    make bm op
+    walk j from 0 to op { bm[j] = out[j] }
+    growing = 1
+    do decode
+    same = 1
+    walk j from 0 to n { when ms[j] != CS[j] { same = 0  close } }
+    walk j from 0 to 12 { FNM[j] = HX[(rn >> (60 - 4 * j)) & 15] }
+    when same == 1 {
+      make RMF 4 + 8 * nhold + op
+      RMF.4[0] = nhold
+      walk ni from 0 to nhold { RMF.8[4 + 8 * ni] = NL[ni] }
+      walk j from 0 to op { RMF[4 + 8 * nhold + j] = bm[j] }
+      nmw = rn
+      sfx = 2
+      do source_path
+      give RMF #RMF to path PW
+      say "    holds ", raw FNM 12, " as its remainder: ", #RMF, " bytes for ", n, " symbols\n"
+    } else {
+      say "    ", raw FNM 12, ": its remainder does not read back to it; held whole\n"
+    }
+  }
+}
+
+act wake_store {  ; every source held as its remainder whose text is not there: rebuilt, each once all its base is
+  shares cname cpos growing n nhv nmw nrn nsrc sfx state
+  do dl_scan
+  make RDN nrn + 1
+  walk ri from 0 to nrn {
+    walk j from 0 to nhv { when HVN[j] == RNN[ri] { RDN[ri] = 1  close } }
+  }
+  walk {
+    moved = 0
+    walk ri from 0 to nrn {
+      next when RDN[ri] != 0
+      rn = RNN[ri]
+      nmw = rn
+      sfx = 2
+      do source_path
+      take RMF from path PW
+      nb = 0
+      okr = 0
+      when #RMF >= 4 { nb = RMF.4[0] }
+      when #RMF >= 4 + 8 * nb + 19 and nb <= 4096 { okr = 1 }
+      ; its base must all be here
+      when okr == 1 {
+        walk b from 0 to nb {
+          v = RMF.8[4 + 8 * b]
+          there = 0
+          walk j from 0 to nhv { when HVN[j] == v { there = 1  close } }
+          when there == 0 { okr = 2 }
+        }
+      }
+      when okr == 0 { RDN[ri] = 2 }
+      when okr == 1 {
+        make SL nb + 1
+        walk b from 0 to nb { SL[b] = RMF.8[4 + 8 * b] }
+        nsrc = nb
+        do as_eight
+        make bm #RMF - 4 - 8 * nb
+        walk j from 0 to #bm { bm[j] = RMF[4 + 8 * nb + j] }
+        RDN[ri] = 2
+        when bm[0] == 66 and bm[1] == 77 and bm.8[3] == state and (bm[2] & 63) == 15 {
+          n = bm.8[11]
+          growing = 1
+          do decode
+          make CS n
+          walk j from 0 to n { CS[j] = ms[j] }
+          do count_text
+          when cname == rn {
+            nmw = rn
+            sfx = 0
+            do source_path
+            give CO cpos to path PW
+            sfx = 1
+            do source_path
+            give CS n to path PW
+            HVN[nhv] = rn
+            nhv += 1
+            RDN[ri] = 1
+            moved = 1
+          }
+        }
+      }
+    }
+    close when moved == 0
+  }
+  walk ri from 0 to nrn {
+    when RDN[ri] != 1 {
+      walk j from 0 to 12 { FNM[j] = HX[(RNN[ri] >> (60 - 4 * j)) & 15] }
+      say "  ", raw FNM 12, ": its remainder does not read back to it: not held\n"
+    }
+  }
+}
+
+act rest_store {  ; every source held as its remainder: its text and counts dropped, rebuilt when the node wakes
+  shares nhv nmw nrn sfx
+  do dl_scan
+  walk ri from 0 to nrn {
+    there = 0
+    walk j from 0 to nhv { when HVN[j] == RNN[ri] { there = 1  close } }
+    when there == 1 {
+      nmw = RNN[ri]
+      sfx = 0
+      do source_path
+      drop path PW
+      sfx = 1
+      do source_path
+      drop path PW
+    }
+  }
 }
 
 ; ---- the node ----
@@ -509,6 +706,12 @@ walk j from 0 to #SDIR { SDIR0[j] = SDIR[j] }
 SDIR0[#SDIR] = 0
 make BY 1024
 do ed_init
+text HX "0123456789abcdef"
+make FNM 24
+do wake_store
+; wake: only that; the store holds every source's text and counts until the node next rests
+name ARG from arg 2
+when ARG[0] == 119 { end 0 }
 do load_store
 do load_key
 do load_peers
@@ -545,6 +748,7 @@ when ARG[0] == 108 {
     when gave == 0 and got == 0 { say "  the meeting changed nothing: stops listening\n"  close }
     do load_store
   }
+  do rest_store
   end 0
 } else when ARG[0] == 107 {
   ; it meets every peer it knows, in turn, where each said it can be reached; and again while a round changed anything:
@@ -593,6 +797,7 @@ when ARG[0] == 108 {
     close when changed == 0
   }
   say "  a round changed nothing: what it knows has closed (", rounds, " rounds)\n"
+  do rest_store
   end 0
 } else {
   name ARG from arg 3
@@ -609,7 +814,8 @@ when ARG[0] == 108 {
   say raw ME 12
   say " (not listening)\n"
   meet link reach ip port
-  when link == 0xffffffffffffffff { say "  not there now\n"  end 0 }
+  when link == 0xffffffffffffffff { say "  not there now\n"  do rest_store  end 0 }
 }
 do meeting
 part link
+do rest_store

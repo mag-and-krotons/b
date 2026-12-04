@@ -20,6 +20,7 @@ set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 fail() { echo "FAILED: $*"; exit 1; }
+held() { ls "$1" | sed -n 's/\.\(cnt\|rm\)$//p' | sort -u | wc -l; }   # sources a store holds: whole, or as remainder
 
 # ---- 1. B from nothing ----
 mkdir -p "$w/s1" "$w/s2" "$w/s3"
@@ -37,8 +38,9 @@ echo "from nothing: stage 0 builds B, B rebuilds itself to the same bytes, and t
 
 # ---- 2. the language ----
 sh "$here/build.sh" "$here/tests/first.b" "$w/first"
-(cd "$here/tests" && { "$w/first" first.in "$w/o"; echo "exit $?"; } > "$w/got") || true
+(cd "$here/tests" && { "$w/first" first.in "$w/o" "$w/gone"; echo "exit $?"; } > "$w/got") || true
 cmp -s "$w/o" "$here/tests/first.in" || fail "first.b: give/take round trip differs"
+[ ! -e "$w/gone" ] || fail "first.b: a file given and dropped is still there"
 diff "$here/tests/first.expected" "$w/got" > /dev/null || fail "first.b: not what it must give"
 sh "$here/build.sh" "$here/tests/names.b" "$w/names"
 "$w/names" > "$w/names.out"
@@ -99,6 +101,9 @@ for nm in $(echo "$names" | sed -n "1,${more}p"); do cp "$w/store/$nm.cnt" "$w/s
 for nm in $(echo "$names" | sed -n "${half},\$p"); do cp "$w/store/$nm.cnt" "$w/store/$nm.txt" "$w/n2/"; done
 bad=0123456789abcdef
 cp "$w/store/$first.cnt" "$w/n1/$bad.cnt"; cp "$w/store/$first.txt" "$w/n1/$bad.txt"
+# a source n1 knows almost entirely: the first text with a line in 40 changed (n1 holds the first text)
+ed=$("$w/count" "$w/edited" "$w/ref.cnt"); cp "$w/ref.cnt" "$w/n2/$ed.cnt"; cp "$w/edited" "$w/n2/$ed.txt"
+mkdir -p "$w/ref"; cp "$w/store/"* "$w/ref/"; cp "$w/ref.cnt" "$w/ref/$ed.cnt"; cp "$w/edited" "$w/ref/$ed.txt"
 port=$((20000 + $$ % 20000))
 ( "$w/meet" "$w/n1" listen $port 3 > "$w/l.log" 2>&1 ) &
 python3 -c 'import time; time.sleep(0.5)'
@@ -108,15 +113,34 @@ sa=$(grep -o 'state [0-9a-f]\{16\}' "$w/l.log" | tail -1); sb=$(grep -o 'state [
 [ -n "$sa" ] && [ "$sa" = "$sb" ] || { cat "$w/l.log" "$w/r.log"; fail "the two nodes did not reach one state ($sa, $sb)"; }
 grep -q "skipping $bad.cnt: its content does not match its name" "$w/l.log" || fail "a source under another name was not skipped"
 grep -q "^  took [0-9]* symbols: [0-9]* known" "$w/r.log" || fail "the node did not say what it knew of what it took"
+grep -q "holds ${ed%????} as its remainder" "$w/l.log" || { cat "$w/l.log"; fail "a source known almost entirely was not held as its remainder"; }
+[ -e "$w/n1/$ed.rm" ] && [ ! -e "$w/n1/$ed.txt" ] && [ ! -e "$w/n1/$ed.cnt" ] || fail "at rest, a source held as remainder kept its text"
 [ ! -e "$w/n2/$bad.cnt" ] || fail "a source under another name was given"
 rm "$w/n1/$bad.cnt" "$w/n1/$bad.txt"
 for d in "$w/n1" "$w/n2"; do
-  [ "$(ls "$d"/*.cnt | wc -l)" = "$n" ] || fail "$d does not hold every source"
+  [ "$(held "$d")" = "$((n + 1))" ] || fail "$d does not hold every source"
   for f in "$d"/*.cnt; do nm=$(basename "$f" .cnt)
-    cmp -s "$f" "$w/store/$nm.cnt" && cmp -s "$d/$nm.txt" "$w/store/$nm.txt" || fail "$d/$nm differs from the original"
+    cmp -s "$f" "$w/ref/$nm.cnt" && cmp -s "$d/$nm.txt" "$w/ref/$nm.txt" || fail "$d/$nm differs from the original"
   done
 done
-echo "two B nodes met: one ${sa}, each holding all $n sources, every file its original; a source under another name skipped; $(grep -o 'took [0-9]* symbols: [0-9]* known ([0-9]* per thousand)' "$w/r.log")"
+rms=$(ls "$w/n1" "$w/n2" | grep -c '\.rm$' || true)
+rmb=$(cat "$w/n1"/*.rm "$w/n2"/*.rm | wc -c)
+echo "two B nodes met: one ${sa}, each holding all $((n + 1)) sources, every file its original; a source under another name skipped; $(grep -o 'took [0-9]* symbols: [0-9]* known ([0-9]* per thousand)' "$w/r.log"); $rms held as remainder ($rmb bytes)"
+# n1 wakes, rebuilding what it holds as remainder, and gives everything to a node holding nothing: every file exact
+mkdir -p "$w/n0"
+port=$((port + 3))
+( "$w/meet" "$w/n1" listen $port 3 > "$w/l.log" 2>&1 ) &
+python3 -c 'import time; time.sleep(0.5)'
+"$w/meet" "$w/n0" reach 127.0.0.1 $port > "$w/r.log" 2>&1 || true
+wait
+s0=$(grep -o 'state [0-9a-f]\{16\}' "$w/r.log" | tail -1)
+[ "$s0" = "$sa" ] || { cat "$w/l.log" "$w/r.log"; fail "woken from its remainders, the node is not in the same state"; }
+[ "$(ls "$w/n0"/*.cnt | wc -l)" = "$((n + 1))" ] || fail "the woken node did not give every source"
+for f in "$w/n0"/*.cnt; do nm=$(basename "$f" .cnt)
+  cmp -s "$f" "$w/ref/$nm.cnt" && cmp -s "$w/n0/$nm.txt" "$w/ref/$nm.txt" || fail "$nm, rebuilt from its remainder, differs"
+done
+[ -e "$w/n1/$ed.rm" ] && [ ! -e "$w/n1/$ed.txt" ] || fail "the woken node did not rest again"
+echo "a node woken from its remainders: the same ${s0}, every source given exactly, at rest again"
 
 # ---- 6. one node listening, several arriving ----
 third=$((n / 3)); two=$((2 * third))
@@ -131,7 +155,7 @@ for d in m2 m3 m2 m3; do "$w/meet" "$w/$d" reach 127.0.0.1 $port > /dev/null 2>&
 wait
 [ "$(grep -c 'met @' "$w/l.log")" = 4 ] || { cat "$w/l.log"; fail "the listener did not meet all four arrivals"; }
 grep -q 'the meeting changed nothing: stops listening' "$w/l.log" || fail "the listener did not stop when nothing changed"
-for d in m1 m2 m3; do [ "$(ls "$w/$d"/*.cnt | wc -l)" = "$n" ] || fail "$d does not hold every source"; done
+for d in m1 m2 m3; do [ "$(held "$w/$d")" = "$n" ] || fail "$d does not hold every source"; done
 echo "one node listening met four arrivals in turn, stopped when a meeting changed nothing; every store holds all $n"
 
 # ---- 7. three nodes closing through whom they know ----
@@ -153,5 +177,5 @@ python3 -c 'import time; time.sleep(0.5)'
 "$w/meet" "$w/kx" known > "$w/k.log" 2>&1 || true
 wait
 grep -q 'a round changed nothing: what it knows has closed' "$w/k.log" || { cat "$w/k.log"; fail "meeting those it knows did not close"; }
-for d in kx ky kz; do [ "$(ls "$w/$d"/*.cnt | wc -l)" = "$n" ] || fail "$d does not hold every source"; done
+for d in kx ky kz; do [ "$(held "$w/$d")" = "$n" ] || fail "$d does not hold every source"; done
 echo "three nodes closed through whom they know: $(grep -o '([0-9]* rounds)' "$w/k.log"), every store holds all $n"

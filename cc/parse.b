@@ -11,6 +11,7 @@
 ;            34 pass (N1 whole, N2 count, N3 stream)  35 hear (the same)  36 part (N2 stream)
 ;            37 make (N1 whole, N2 count)  38 give (N1 whole, N2 count, N3 place, N4 0 / 1 secret / 2 runnable)
 ;            39 swap (N1, N2)  40 say (N5 items)  41 do (N1 act)  42 end (N2 status)
+;            43 drop (N2 place)
 ;   places:  50 arg (N2 number)  51 path (N1 whole)
 ;   items:   60 text (N1 text)  61 raw (N1 whole, N2 count)  62 a number (N2)  63 hex (N2 value, N3 width)
 ;   70 a list (N1 where it begins in LP, N2 how many)
@@ -288,6 +289,9 @@ act p_stmt {
       do p_place  a = rn
       when k == 10 { kk = 26 } else { kk = 28 }
       f1 = w  f2 = a  fl = line  do nd
+    } else when k == 41 {                               ; drop
+      do p_place  a = rn
+      kk = 43  f1 = 0  f2 = a  fl = line  do nd
     } else when k == 26 {                               ; name
       do take_whole  w = sym
       want = 3  do exp_kw

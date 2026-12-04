@@ -149,6 +149,7 @@ act stmt {
   else when k == 39 { do s_swap }
   else when k == 40 { do s_say }
   else when k == 41 { do s_do }
+  else when k == 43 { do s_drop }
   else when k == 42 {
     ex_e = N2[s]  do ex
     text Z "COPY r7 r0"  do e_line  text Z "SET r0 231"  do e_line  text Z "SYS"  do e_line
@@ -452,6 +453,22 @@ act store_whole {  ; @sw_w = r0 after LOAD8 r0 V__base; #sw_w = V__n (shifted by
 act log2w {
   shares lg lw
   lg = 0  when WW[lw] == 2 { lg = 1 }  when WW[lw] == 4 { lg = 2 }  when WW[lw] == 8 { lg = 3 }
+}
+
+act s_drop {  ; the file is gone: unlinked; one that was not there is gone already
+  shares el flab fstat lhint mline po_p sn0
+  local s lab done
+  s = sn0
+  do save
+  po_p = N2[s]  mline = NLN[s]  do pathof
+  mline = NLN[s]  text Z "cannot drop that file"  do msg_line  do msg_nl
+  fstat = 1  do fail  lab = flab
+  lhint = 0  do label  done = el
+  text Z "SET r0 87"  do e_line  text Z "SYS"  do e_line
+  text Z "CMPI r0 -2"  do e_line  text Z "JE"  el = done  do e_jmp
+  text Z "CMPI r0 0"  do e_line  text Z "JL"  el = lab  do e_jmp
+  el = done  do e_def
+  do restore
 }
 
 act s_take {

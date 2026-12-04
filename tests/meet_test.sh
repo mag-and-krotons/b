@@ -13,7 +13,8 @@ names=$(cd "$store" && ls *.cnt | sed 's/\.cnt$//')
 ok=0; bad=0
 fill() { mkdir -p "$1"; for nm in $(echo "$names" | sed -n "$2"); do cp "$store/$nm.cnt" "$store/$nm.txt" "$1/"; done; }
 state() { "$cb" store state "$1" | cut -d' ' -f2 | tr -d ':'; }
-check() {     # dirA dirB label
+check() {     # dirA dirB label (a B node's store is woken first: what it holds as remainder, rebuilt)
+  for d in "$1" "$2"; do case "$(basename "$d")" in b*) "$work/bmeet" "$d" wake > /dev/null;; esac; done
   sa=$(state "$1"); sb=$(state "$2"); good=1
   [ "$sa" = "$sb" ] || { echo "  states differ: $sa $sb"; good=0; }
   for log in "$work/l.log" "$work/r.log"; do

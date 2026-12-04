@@ -25,6 +25,9 @@ when k == 1 or odd == 25 { say "or ok\n" }
 w.8[8] = 0x0102030405060708
 say hex w.1[8] 2, hex w.2[9] 4, hex w.4[12] 8, " ", hex w[1] 16, "\n"
 give s #s to arg 2
+give s #s to arg 3
+drop arg 3
+drop arg 3
 do twice
 do twice
 say "acts ", t, "\n"

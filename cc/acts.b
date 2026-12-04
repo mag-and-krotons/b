@@ -81,6 +81,8 @@ act ac_list {  ; every statement in list ac_l
       ac_wh = N1[s]  ac_w = 1  do ac_whole
       ac_e = N2[s]  do ac_expr
       ac_e = N3[s]  do ac_expr
+    } else when k == 43 {
+      ac_p = N2[s]  do ac_place
     } else when k == 36 or k == 42 {
       ac_e = N2[s]  do ac_expr
     } else when k == 38 {

@@ -226,7 +226,7 @@ act take_source {  ; TMP: source si's counts (sfx 0) or text (sfx 1): from the a
   }
 }
 
-act source_path {  ; PW: SDIR/<name nmw, 16 hex digits>.cnt (sfx 0) or .txt (sfx 1), and a 0 byte
+act source_path {  ; PW: SDIR/<name nmw, 16 hex digits>.cnt (sfx 0), .txt (sfx 1) or .rm (sfx 2), and a 0 byte
   shares nmw sfx
   make PW #SDIR + 24
   walk j from 0 to #SDIR { PW[j] = SDIR[j] }
@@ -237,7 +237,8 @@ act source_path {  ; PW: SDIR/<name nmw, 16 hex digits>.cnt (sfx 0) or .txt (sfx
   }
   PW[#SDIR + 17] = 46
   when sfx == 0 { PW[#SDIR + 18] = 99  PW[#SDIR + 19] = 110  PW[#SDIR + 20] = 116 }
-  else { PW[#SDIR + 18] = 116  PW[#SDIR + 19] = 120  PW[#SDIR + 20] = 116 }
+  else when sfx == 1 { PW[#SDIR + 18] = 116  PW[#SDIR + 19] = 120  PW[#SDIR + 20] = 116 }
+  else { PW[#SDIR + 18] = 114  PW[#SDIR + 19] = 109  PW[#SDIR + 20] = 0 }
   PW[#SDIR + 21] = 0
 }
 

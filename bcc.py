@@ -46,7 +46,7 @@ import bas
 
 KEYWORDS = {"whole", "act", "walk", "from", "to", "by", "when", "else", "close", "next", "take", "make", "give",
             "say", "do", "end", "swap", "hex", "arg", "and", "or", "not", "args", "path", "secret", "list", "name",
-            "random", "merge", "meet", "reach", "listen", "for", "pass", "hear", "part", "text", "raw", "local", "runnable", "shares"}
+            "random", "merge", "meet", "reach", "listen", "for", "pass", "hear", "part", "text", "raw", "local", "runnable", "shares", "drop"}
 WIDTH = {"u8": 1, "u16": 2, "u32": 4, "u64": 8}
 LOG2 = {1: 0, 2: 1, 4: 2, 8: 3}
 VREGS = [3, 12, 13, 14, 15, 8, 9, 10, 6, 7]          # registers that hold positions; r0 r1 r2 r11 are the act's own,
@@ -249,6 +249,8 @@ class Parser:
                 elif self.at("kw", "runnable"):
                     self.i += 1; secret = "runnable"
                 return ("give", w, n, where, line, secret)
+            if k == "drop":
+                return ("drop", self.place(), line)
             if k == "swap":
                 a = self.whole(); b = self.whole()
                 if self.wholes[a] != self.wholes[b]:
@@ -453,8 +455,8 @@ class Gen:
                 k = s[0]
                 if k == "seq":
                     scan(s[1], u, wr, w); continue
-                if k in ("take", "give", "list"):
-                    where = s[2] if k in ("take", "list") else s[3]
+                if k in ("take", "give", "list", "drop"):
+                    where = s[1] if k == "drop" else s[2] if k in ("take", "list") else s[3]
                     if where[0] == "arg":
                         uses_e(where[1], u, w)
                     else:
@@ -998,6 +1000,18 @@ class Gen:
         self.emit("ADD", "r6", "r0"); self.emit("SUB", "r2", "r0"); self.emit("JMP", top)
         self.emit(done + ":")
         self.emit("SET", "r0", 3); self.emit("LOAD8", "r7", "-", "-", 1, "V__fd"); self.emit("SYS")
+        self.restore()
+
+    def s_drop(self, s):                   # the file is gone: unlinked; one that was not there is gone already
+        _, k, line = s
+        self.save()
+        self.pathof(k, line)
+        lab, tail = self.fail(f"line {line}: cannot drop that file\n".encode()); self.tails.append(tail)
+        done = self.label()
+        self.emit("SET", "r0", 87); self.emit("SYS")
+        self.emit("CMPI", "r0", -2); self.emit("JE", done)
+        self.emit("CMPI", "r0", 0); self.emit("JL", lab)
+        self.emit(done + ":")
         self.restore()
 
     def mmap(self, lab):                   # r0 = room for V__n bytes (at least 1), zeroed
