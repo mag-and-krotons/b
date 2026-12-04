@@ -336,6 +336,23 @@ positions still have walks closing in the whole on no common symbol. There the s
 each stand in the whole, but never around the same symbol: the text holds a combination the whole does not, its
 remainder against what is held.
 
+## Reading and growing (`grow.b`)
+
+`grow WHOLE TEXT K`: the same reading, against a whole that grows as it reads. Once a position's walks are complete
+(the reading has passed it by k), it stands in the whole at k; nothing stands there before it is read. Walks of 4
+down to 1 (4 being the exact span):
+
+| | fixed whole (held) | nothing held, built from itself | held, and growing |
+|---|---|---|---|
+| prose: read | 99.4 % | 99.3 % | 99.94 % |
+| prose: the symbol among those met | 88.6 % | 90.0 % | 92.5 % |
+| prose: symbols met on average | 3.16 | 2.60 | 2.19 |
+| prose: one met, and it is the symbol | 90.3 % | 91.5 % | 93.4 % |
+
+Prose read with nothing held, building only from what it has read, reads itself better than it reads against a
+million symbols of the same dictionary. Code built from itself alone: 98.3 % read, the symbol among those met at
+91.6 %, one met and right at 94.6 %.
+
 ## The plan
 
 `PLAN.md`: where B stands, what decides whether it lasts, and the phases (a frozen corpus and the reader's benchmark,
