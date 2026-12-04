@@ -20,7 +20,7 @@ Four layers, each built on the one before, with no C compiler, assembler, linker
     ./bmeet STORE listen PORT SECONDS [HOST:PORT]   # a node: wait for one other to arrive
     ./bmeet STORE reach A.B.C.D PORT                #   or reach one
     ./bmeet STORE known                             #   or meet everyone it knows, until a round changes nothing
-    ./bmeet STORE wake                              #   or only rebuild what it holds as remainder, for other readers
+    ./bmeet STORE wake                              #   or only make its counts and remainders' texts, for other readers
     sh tests/run.sh                                 # B by itself: from nothing, the language, every reading, two nodes
     sh tests/run.sh STORE C_B                       # and against a store and the C kernel's b (BeTeR-Kernel, b/)
 
@@ -368,22 +368,21 @@ where no walk closes. It says so for each source and for the meeting, and what i
 then on. The meeting itself is unchanged (the same bytes, the same state). Two nodes holding 30 and 44 of the store's
 68 sources: one took 154,359 symbols, 88.3 % known, 596 new; one source of 26,394 symbols had a single new one.
 
-## What it knows, it holds as remainder
+## A store holds texts; what it knows, as remainder
 
-A source a node takes and already knows almost entirely (9 in 10 of its symbols known) is held as its remainder:
-`NAME.rm` is the base (the names of every source the node held before the meeting) and the source read against them
-with reading 8; its text and counts are not kept. The node writes it only once that remainder reads back to the very
-text. When the node wakes it rebuilds every such source (each once its whole base is there), checks that the counts
-give its name, and meets as before, in the same state; when it rests it drops the rebuilt text and counts again.
-`bmeet STORE wake` only rebuilds, for whatever else reads the store's files (the C kernel, in `tests/meet_test.sh`).
-`drop path P` (or `drop arg N`) is the language's new act for it: the file is gone, and one that was not there is gone
-already.
+At rest a node's store holds each source as its text alone (`NAME.txt`): the counts a meeting reads are the text's, and
+the node makes them when it wakes (checking they give the source's name), and drops them when it rests. A source it
+takes and already knows almost entirely (9 in 10 of its symbols known) is held as its remainder instead, when that is
+smaller than its text: `NAME.rm` is the base (the names of every source the node held before the meeting) and the
+source read against them with reading 8, written only once it reads back to the very text. Waking, the node rebuilds
+those too (each once its whole base is there). `bmeet STORE wake` only wakes the store, for whatever else reads its
+files (the C kernel, in `tests/meet_test.sh`). `drop path P` (or `drop arg N`) is the language's act for it: the file
+is gone, and one that was not there is gone already.
 
-Two nodes from the repository's texts: 17 sources held as remainders, 4,770 bytes in all, where their texts were
-7,397 and their counts 421,296. Most of each remainder is its base's names (8 bytes a source held); the counts, which
-the text gives back, are most of what a store holds. An edited copy of `reader.b` (a line in 40 changed), 30,465
-symbols, 95.6 % known: 206 bytes. Woken, the node gave every source to a node holding nothing, each byte equal to the
-original.
+A store of the repository's 53 texts: 340,657 bytes at rest (20 sources as remainders), where its texts and counts were
+7,103,607. Waking it counts every text in 56 ms. An edited copy of `reader.b` (a line in 40 changed), 30,465 symbols,
+95.6 % known: 206 bytes. Woken, a node gave every source to a node holding nothing, text and counts each equal to the
+original byte for byte, in the same state; B against C unchanged.
 
 ## The plan
 

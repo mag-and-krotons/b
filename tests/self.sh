@@ -9,7 +9,8 @@
 #      a source's own text edited (so following meets and loses its place).
 #   5. Two B nodes meeting on this machine (127.0.0.1), each with its own new key and part of that store, one also
 #      holding a source under a name its counts do not give: that one skipped and never given; afterwards the same
-#      state, each holding everything both held, every file equal to its original.
+#      state, each holding everything both held, every file equal to its original. At rest a store holds texts only (the
+#      counts made when it wakes); one known almost entirely, as its remainder. Woken, a node gives every source exactly.
 #   6. One B node listening while three arrive in turn: it meets each, listens again after each, and stops when a
 #      meeting changes nothing; every store then holds everything.
 #   7. Three B nodes closing through whom they know: X meets Y and then Z (learning where each can be reached); then,
@@ -20,7 +21,7 @@ set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 fail() { echo "FAILED: $*"; exit 1; }
-held() { ls "$1" | sed -n 's/\.\(cnt\|rm\)$//p' | sort -u | wc -l; }   # sources a store holds: whole, or as remainder
+held() { ls "$1" | sed -n 's/^\([0-9a-f]\{16\}\)\.\(cnt\|txt\|rm\)$/\1/p' | sort -u | wc -l; }   # sources a store holds
 
 # ---- 1. B from nothing ----
 mkdir -p "$w/s1" "$w/s2" "$w/s3"
@@ -119,13 +120,16 @@ grep -q "holds ${ed%????} as its remainder" "$w/l.log" || { cat "$w/l.log"; fail
 rm "$w/n1/$bad.cnt" "$w/n1/$bad.txt"
 for d in "$w/n1" "$w/n2"; do
   [ "$(held "$d")" = "$((n + 1))" ] || fail "$d does not hold every source"
-  for f in "$d"/*.cnt; do nm=$(basename "$f" .cnt)
-    cmp -s "$f" "$w/ref/$nm.cnt" && cmp -s "$d/$nm.txt" "$w/ref/$nm.txt" || fail "$d/$nm differs from the original"
+  [ -z "$(ls "$d" | grep '\.cnt$')" ] || fail "at rest, $d kept counts its texts give"
+  for f in "$d"/*.txt; do nm=$(basename "$f" .txt)
+    [ "$nm" = peers ] && continue
+    cmp -s "$f" "$w/ref/$nm.txt" || fail "$d/$nm differs from the original"
   done
 done
+rest=$(cat "$w/n1"/*.txt "$w/n1"/*.rm | wc -c); full=$(cat "$w/ref"/*.cnt "$w/ref"/*.txt | wc -c)
 rms=$(ls "$w/n1" "$w/n2" | grep -c '\.rm$' || true)
 rmb=$(cat "$w/n1"/*.rm "$w/n2"/*.rm | wc -c)
-echo "two B nodes met: one ${sa}, each holding all $((n + 1)) sources, every file its original; a source under another name skipped; $(grep -o 'took [0-9]* symbols: [0-9]* known ([0-9]* per thousand)' "$w/r.log"); $rms held as remainder ($rmb bytes)"
+echo "two B nodes met: one ${sa}, each holding all $((n + 1)) sources, every file its original; a source under another name skipped; $(grep -o 'took [0-9]* symbols: [0-9]* known ([0-9]* per thousand)' "$w/r.log"); $rms held as remainder ($rmb bytes); at rest a store of everything holds $rest bytes, its texts and counts were $full"
 # n1 wakes, rebuilding what it holds as remainder, and gives everything to a node holding nothing: every file exact
 mkdir -p "$w/n0"
 port=$((port + 3))
@@ -135,12 +139,13 @@ python3 -c 'import time; time.sleep(0.5)'
 wait
 s0=$(grep -o 'state [0-9a-f]\{16\}' "$w/r.log" | tail -1)
 [ "$s0" = "$sa" ] || { cat "$w/l.log" "$w/r.log"; fail "woken from its remainders, the node is not in the same state"; }
-[ "$(ls "$w/n0"/*.cnt | wc -l)" = "$((n + 1))" ] || fail "the woken node did not give every source"
-for f in "$w/n0"/*.cnt; do nm=$(basename "$f" .cnt)
-  cmp -s "$f" "$w/ref/$nm.cnt" && cmp -s "$w/n0/$nm.txt" "$w/ref/$nm.txt" || fail "$nm, rebuilt from its remainder, differs"
+[ "$(held "$w/n0")" = "$((n + 1))" ] || fail "the woken node did not give every source"
+"$w/meet" "$w/n0" wake > /dev/null
+for f in "$w/ref"/*.cnt; do nm=$(basename "$f" .cnt)
+  cmp -s "$f" "$w/n0/$nm.cnt" && cmp -s "$w/n0/$nm.txt" "$w/ref/$nm.txt" || fail "$nm, rebuilt from what was held, differs"
 done
 [ -e "$w/n1/$ed.rm" ] && [ ! -e "$w/n1/$ed.txt" ] || fail "the woken node did not rest again"
-echo "a node woken from its remainders: the same ${s0}, every source given exactly, at rest again"
+echo "a node woken from its texts and remainders: the same ${s0}, every source given exactly (text and counts), at rest again"
 
 # ---- 6. one node listening, several arriving ----
 third=$((n / 3)); two=$((2 * third))

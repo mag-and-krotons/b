@@ -51,7 +51,7 @@ port=$((port+1)); ( "$work/bmeet" "$work/b5" listen $port 3 > "$work/l.log" 2>&1
 python3 -c 'import time; time.sleep(0.5)'
 B_CLAIM=$(head -c 64 "$work/b5/node.id") "$cb" meet "$work/c5" --reach 127.0.0.1:$port > /dev/null 2>&1 || true
 wait
-if grep -q "could not prove" "$work/l.log" && [ "$(ls "$work/b5"/*.cnt | wc -l)" = 3 ]; then ok=$((ok+1)); echo "an impostor is refused: nothing taken"
+if grep -q "could not prove" "$work/l.log" && [ "$(ls "$work/b5" | grep -c '^[0-9a-f]\{16\}\.txt$')" = 3 ]; then ok=$((ok+1)); echo "an impostor is refused: nothing taken"
 else bad=$((bad+1)); echo "DIFFERS: an impostor was not refused"; cat "$work/l.log"; fi
 echo "meet: $ok of 4 as they must be, $bad not"
 [ $bad -eq 0 ]
