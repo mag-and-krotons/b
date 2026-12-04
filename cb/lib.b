@@ -20,7 +20,7 @@ whole VX u64
 whole NB u8         ; a number's digits
 
 act c_init {  ; the library ready: arguments, memory, the three standard files
-  shares cerrno cret cnarg cstderr cstdin cstdout hcur hend fd0 fl0 hn hp nb1 nb2 nb3
+  shares cenvp cerrno cret cnarg cstderr cstdin cstdout hcur hend fd0 fl0 hn hp nb1 nb2 nb3
   make CA 64
   make FLH 64
   do bg_start
@@ -31,6 +31,7 @@ act c_init {  ; the library ready: arguments, memory, the three standard files
   cerrno = 0
   cret = 0
   cnarg = 0
+  cenvp = 0
   fd0 = 0  fl0 = 1  do file_new  cstdin = hp
   fd0 = 1  fl0 = 2  do file_new  cstdout = hp
   fd0 = 2  fl0 = 6  do file_new  cstderr = hp
@@ -688,4 +689,424 @@ act c_sscanf {  ; what the format at CA[1] reads from the string at CA[0]: d i u
   ; nothing read and the input over: EOF
   when n == 0 and got == 0 and VB[i] == 0 { n = 0xffffffffffffffff }
   cret = n
+}
+
+; ---- errors ----
+act sys_ret {  ; cret: sr as C gives it: -1 with errno set where Linux said no, else sr
+  shares cerrno cret sr
+  when sr >= 0xfffffffffffff001 { cerrno = 0 - sr  cret = 0xffffffffffffffff } else { cret = sr }
+}
+act errtext {  ; VC: what glibc says for errno en0
+  shares en0
+  when en0 == 1 { text VC "Operation not permitted" } else when en0 == 2 { text VC "No such file or directory" }
+  else when en0 == 4 { text VC "Interrupted system call" } else when en0 == 5 { text VC "Input/output error" }
+  else when en0 == 9 { text VC "Bad file descriptor" } else when en0 == 11 { text VC "Resource temporarily unavailable" }
+  else when en0 == 12 { text VC "Cannot allocate memory" } else when en0 == 13 { text VC "Permission denied" }
+  else when en0 == 17 { text VC "File exists" } else when en0 == 20 { text VC "Not a directory" }
+  else when en0 == 21 { text VC "Is a directory" } else when en0 == 22 { text VC "Invalid argument" }
+  else when en0 == 24 { text VC "Too many open files" } else when en0 == 28 { text VC "No space left on device" }
+  else when en0 == 32 { text VC "Broken pipe" } else when en0 == 36 { text VC "File name too long" }
+  else when en0 == 98 { text VC "Address already in use" } else when en0 == 99 { text VC "Cannot assign requested address" }
+  else when en0 == 101 { text VC "Network is unreachable" } else when en0 == 104 { text VC "Connection reset by peer" }
+  else when en0 == 107 { text VC "Transport endpoint is not connected" } else when en0 == 110 { text VC "Connection timed out" }
+  else when en0 == 111 { text VC "Connection refused" } else when en0 == 113 { text VC "No route to host" }
+  else when en0 == 115 { text VC "Operation now in progress" } else when en0 == 0 { text VC "Success" }
+  else {
+    ; as glibc: Unknown error N
+    text VC "Unknown error "
+    v = en0
+    nd = 0
+    walk { NB[nd] = 48 + v % 10  nd += 1  v = v / 10  close when v == 0 }
+    make VB #VC + nd
+    walk j from 0 to #VC { VB[j] = VC[j] }
+    walk j from 0 to nd { VB[#VC + j] = NB[nd - 1 - j] }
+    make VC #VB
+    walk j from 0 to #VB { VC[j] = VB[j] }
+  }
+}
+act c_perror {  ; to stderr: "s: what errno says" (just what it says, when s is empty or null)
+  shares cerrno cstderr en0 ff fn fpb npb pc0 sl sp wfd wn wok wp
+  local s e
+  e = cerrno
+  s = CA[0]
+  npb = 0
+  when s != 0 {
+    sp = s  do str_len
+    view VA from s for sl
+    when sl > 0 {
+      walk j from 0 to sl { pc0 = VA[j]  do pb_put }
+      pc0 = 58  do pb_put
+      pc0 = 32  do pb_put
+    }
+  }
+  en0 = e  do errtext
+  walk j from 0 to #VC { pc0 = VC[j]  do pb_put }
+  pc0 = 10  do pb_put
+  ff = cstderr  fpb = @PB  fn = npb  do file_put
+}
+
+; ---- Linux, as C calls it ----
+act c_open {
+  shares cerrno cret sr
+  sys sr 2, CA[0], CA[1], CA[2]  do sys_ret
+}
+act c_close {
+  shares cerrno cret sr
+  sys sr 3, CA[0]  do sys_ret
+}
+act c_read {
+  shares cerrno cret sr
+  sys sr 0, CA[0], CA[1], CA[2]  do sys_ret
+}
+act c_write {
+  shares cerrno cret sr
+  sys sr 1, CA[0], CA[1], CA[2]  do sys_ret
+}
+act c_mmap {
+  shares cerrno cret sr
+  sys sr 9, CA[0], CA[1], CA[2] & 0xffffffff, CA[3] & 0xffffffff, CA[4] & 0xffffffff, CA[5]  do sys_ret
+}
+act c_munmap {
+  shares cerrno cret sr
+  sys sr 11, CA[0], CA[1]  do sys_ret
+}
+act c_stat {
+  shares cerrno cret sr
+  sys sr 4, CA[0], CA[1]  do sys_ret
+}
+act c_fstat {
+  shares cerrno cret sr
+  sys sr 5, CA[0], CA[1]  do sys_ret
+}
+act c_getenv {  ; the value after NAME= in the environment, or 0
+  shares cenvp cret sl sp
+  local nm e v
+  sp = CA[0]  do str_len
+  nm = sl
+  view VA from CA[0] for nm
+  cret = 0
+  view VW from cenvp for 1 << 30
+  walk i from 0 to 1 << 30 {
+    e = VW[i]
+    close when e == 0
+    view VB from e for nm + 1
+    ok = 1
+    walk j from 0 to nm { when VB[j] != VA[j] { ok = 0  close } }
+    when ok == 1 and VB[nm] == 61 { cret = e + nm + 1  close }
+  }
+}
+
+; ---- more strings ----
+act c_strchr {  ; the first c in s (its 0 counts), or 0
+  shares cret
+  c = CA[1] & 255
+  view VA from CA[0] for 1 << 40
+  cret = 0
+  j = 0
+  walk {
+    when VA[j] == c { cret = CA[0] + j  close }
+    close when VA[j] == 0
+    j += 1
+  }
+}
+act c_strrchr {
+  shares cret
+  c = CA[1] & 255
+  view VA from CA[0] for 1 << 40
+  cret = 0
+  j = 0
+  walk {
+    when VA[j] == c { cret = CA[0] + j }
+    close when VA[j] == 0
+    j += 1
+  }
+}
+act c_strstr {  ; the first place needle stands in haystack (the empty needle: haystack itself)
+  shares cret sl sp
+  local h nl
+  sp = CA[1]  do str_len  nl = sl
+  sp = CA[0]  do str_len
+  h = sl
+  view VA from CA[0] for h + 1
+  view VB from CA[1] for nl + 1
+  cret = 0
+  when nl <= h {
+    walk q from 0 to h - nl + 1 {
+      ok = 1
+      walk j from 0 to nl { when VA[q + j] != VB[j] { ok = 0  close } }
+      when ok == 1 { cret = CA[0] + q  close }
+    }
+  }
+}
+act c_strcpy {
+  shares cret sl sp
+  sp = CA[1]  do str_len
+  view VA from CA[1] for sl + 1
+  view VB from CA[0] for sl + 1
+  walk j from 0 to sl + 1 { VB[j] = VA[j] }
+  cret = CA[0]
+}
+act c_strncpy {  ; n bytes: the string's, then zeros
+  shares cret
+  n = CA[2]
+  view VA from CA[1] for 1 << 40
+  view VB from CA[0] for n
+  z = 0
+  walk j from 0 to n {
+    when z == 0 and VA[j] == 0 { z = 1 }
+    when z == 1 { VB[j] = 0 } else { VB[j] = VA[j] }
+  }
+  cret = CA[0]
+}
+act c_strdup {
+  shares cret hn hp sl sp
+  sp = CA[0]  do str_len
+  hn = sl + 1  do h_alloc
+  when hp != 0 {
+    view VA from CA[0] for sl + 1
+    view VB from hp for sl + 1
+    walk j from 0 to sl + 1 { VB[j] = VA[j] }
+  }
+  cret = hp
+}
+act c_isspace {
+  shares c0 cret ys
+  c0 = CA[0] & 255  do is_space
+  cret = ys
+}
+act to_num {  ; tv: the decimal number the string at tsp begins with (white space, a sign), as C's atoll reads it
+  shares c0 tsp tv ys
+  view VA from tsp for 1 << 40
+  j = 0
+  walk { c0 = VA[j]  do is_space  close when ys == 0  j += 1 }
+  neg = 0
+  when VA[j] == 45 { neg = 1  j += 1 } else when VA[j] == 43 { j += 1 }
+  tv = 0
+  walk { close when VA[j] < 48 or VA[j] > 57  tv = tv * 10 + VA[j] - 48  j += 1 }
+  when neg == 1 { tv = 0 - tv }
+}
+act c_atoi {
+  shares c0 cret tsp tv ys
+  tsp = CA[0]  do to_num
+  cret = tv & 0xffffffff
+  when cret >= 0x80000000 { cret = cret | 0xffffffff00000000 }
+}
+act c_atoll {
+  shares c0 cret tsp tv ys
+  tsp = CA[0]  do to_num
+  cret = tv
+}
+
+; ---- files ----
+act c_fopen {  ; r, rb: reading; w, wb: writing, made empty (0644 before the umask)
+  shares cerrno cret fd0 fl0 hcur hend hn hp sr
+  view VA from CA[1] for 2
+  fl = 0
+  when VA[0] == 114 { fl = 1  sys sr 2, CA[0], 0, 0 }
+  else when VA[0] == 119 { fl = 2  sys sr 2, CA[0], 577, 420 }
+  else when VA[0] == 97 { fl = 2  sys sr 2, CA[0], 1089, 420 }
+  else { sr = 0xffffffffffffffea }
+  do sys_ret
+  when cret != 0xffffffffffffffff {
+    fd0 = cret  fl0 = fl  do file_new
+    f = hp
+    when fl == 1 {
+      ; a reading file: its own buffer
+      hn = 65536  do h_alloc
+      view VX from f for 8
+      VX[1] = hp
+    }
+    cret = f
+  } else { cret = 0 }
+}
+act c_fclose {
+  shares cret ff hp wfd wn wok wp
+  ff = CA[0]
+  view VX from ff for 8
+  when (VX[6] & 2) != 0 { do file_flush }
+  view VX from ff for 8
+  sys z 3, VX[0]
+  when VX[1] != 0 { hp = VX[1]  do h_free }
+  hp = ff  do h_free
+  cret = 0
+}
+act file_fill {  ; ff's buffer, read again from its file; fgot: how many bytes came
+  shares fgot ff
+  view VX from ff for 8
+  sys k 0, VX[0], VX[1], VX[2]
+  view VX from ff for 8
+  VX[4] = 0
+  VX[5] = 0
+  fgot = 0
+  when k >= 0x8000000000000000 { VX[6] = VX[6] | 16 } else when k == 0 { VX[6] = VX[6] | 8 } else { VX[5] = k  fgot = k }
+}
+act c_fread {  ; size * n bytes into p, as many whole items as came
+  shares cret ff fgot
+  local p want got
+  p = CA[0]
+  want = CA[1] * CA[2]
+  ff = CA[3]
+  got = 0
+  walk {
+    close when got >= want
+    view VX from ff for 8
+    when VX[4] >= VX[5] {
+      do file_fill
+      close when fgot == 0
+      view VX from ff for 8
+    }
+    k = VX[5] - VX[4]
+    when k > want - got { k = want - got }
+    view VA from VX[1] + VX[4] for k
+    view VB from p + got for k
+    walk j from 0 to k { VB[j] = VA[j] }
+    VX[4] += k
+    got += k
+  }
+  cret = 0
+  when CA[1] != 0 { cret = got / CA[1] }
+}
+act c_fgetc {
+  shares cret ff fgot
+  ff = CA[0]
+  view VX from ff for 8
+  when VX[4] >= VX[5] { do file_fill  view VX from ff for 8 }
+  when VX[4] < VX[5] {
+    view VA from VX[1] + VX[4] for 1
+    cret = VA[0]
+    VX[4] += 1
+  } else { cret = 0xffffffffffffffff }
+}
+act c_fgets {  ; up to n - 1 bytes, to and with a newline, and a 0; 0 if nothing came
+  shares cret ff fgot
+  local p n k c
+  p = CA[0]
+  n = CA[1] & 0xffffffff
+  ff = CA[2]
+  k = 0
+  walk {
+    close when k + 1 >= n
+    view VX from ff for 8
+    when VX[4] >= VX[5] {
+      do file_fill
+      close when fgot == 0
+      view VX from ff for 8
+    }
+    view VA from VX[1] + VX[4] for 1
+    c = VA[0]
+    VX[4] += 1
+    view VB from p + k for 1
+    VB[0] = c
+    k += 1
+    close when c == 10
+  }
+  cret = 0
+  when k > 0 or n == 1 {
+    view VB from p + k for 1
+    VB[0] = 0
+    cret = p
+  }
+}
+act c_fwrite {
+  shares cret ff fn fpb wfd wn wok wp
+  ff = CA[3]
+  fpb = CA[0]
+  fn = CA[1] * CA[2]
+  do file_put
+  cret = CA[2]
+  view VX from ff for 8
+  when (VX[6] & 16) != 0 { cret = 0 }
+}
+act c_fputc {
+  shares cret ff fn fpb wfd wn wok wp
+  PB[0] = CA[0] & 255
+  ff = CA[1]  fpb = @PB  fn = 1  do file_put
+  cret = CA[0] & 255
+}
+act c_ftell {  ; where the file is, as C sees it: what is buffered counted
+  shares cerrno cret sr
+  fh = CA[0]
+  view VX from fh for 8
+  sys sr 8, VX[0], 0, 1
+  do sys_ret
+  when cret != 0xffffffffffffffff {
+    view VX from fh for 8
+    when (VX[6] & 1) != 0 { cret = cret - (VX[5] - VX[4]) } else { cret = cret + VX[3] }
+  }
+}
+act c_fseek {  ; what is written out first, what was read ahead forgotten
+  shares cerrno cret ff sr wfd wn wok wp
+  ff = CA[0]
+  view VX from ff for 8
+  when (VX[6] & 2) != 0 { do file_flush }
+  view VX from ff for 8
+  off = CA[1]
+  wh = CA[2] & 0xffffffff
+  when wh == 1 and (VX[6] & 1) != 0 { off = off - (VX[5] - VX[4]) }
+  VX[4] = 0
+  VX[5] = 0
+  VX[6] = VX[6] & 0xfffffffffffffff7
+  sys sr 8, VX[0], off, wh
+  do sys_ret
+  when cret != 0xffffffffffffffff { cret = 0 }
+}
+
+; ---- qsort: merged in order, the comparison done by C's own function (call) ----
+act q_cmp {  ; qr: what the comparison says of the items at qa and qb (as an int: negative, 0, positive)
+  shares cret qa qb qf qr
+  CA[0] = qa
+  CA[1] = qb
+  call qf
+  qr = cret & 0xffffffff
+}
+act q_copy {  ; qz bytes from qs to qd
+  shares qd qs qz
+  view VA from qs for qz
+  view VB from qd for qz
+  walk j from 0 to qz { VB[j] = VA[j] }
+}
+act c_qsort {
+  shares cret hn hp qa qb qd qf qr qs qz
+  local base n sz tmp w lo mid hi i j k src dst t
+  base = CA[0]
+  n = CA[1]
+  sz = CA[2]
+  qf = CA[3]
+  when n > 1 and sz > 0 {
+    hn = n * sz  do h_alloc
+    tmp = hp
+    src = base
+    dst = tmp
+    w = 1
+    walk {
+      close when w >= n
+      lo = 0
+      walk {
+        close when lo >= n
+        mid = lo + w
+        when mid > n { mid = n }
+        hi = lo + 2 * w
+        when hi > n { hi = n }
+        i = lo
+        j = mid
+        k = lo
+        walk {
+          close when i >= mid and j >= hi
+          when i < mid and j < hi {
+            qa = src + i * sz  qb = src + j * sz  do q_cmp
+            ; the left first when they are equal: in order
+            when qr >= 0x80000000 or qr == 0 { qs = qa  i += 1 } else { qs = qb  j += 1 }
+          } else when i < mid { qs = src + i * sz  i += 1 } else { qs = src + j * sz  j += 1 }
+          qd = dst + k * sz  qz = sz  do q_copy
+          k += 1
+        }
+        lo = hi
+      }
+      t = src  src = dst  dst = t
+      w = w * 2
+    }
+    when src != base { qs = src  qd = base  qz = n * sz  do q_copy }
+    hp = tmp  do h_free
+  }
+  cret = 0
 }

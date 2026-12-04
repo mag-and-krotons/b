@@ -892,6 +892,12 @@ act gen_all {  ; the program: its start, its globals' initializers, every functi
   text ETX "COPY r0 r4"  do a_line
   text ETX "ADDI r0 8"  do a_line
   text ETX "STORE8 r11 - 1 8 r0"  do a_line
+  ; the environment: past argv's end, for getenv
+  text ETX "LOAD8 r0 r4 - 1 0"  do a_line
+  text ETX "ADDI r0 2"  do a_line
+  text ETX "SHLI r0 3"  do a_line
+  text ETX "ADD r0 r4"  do a_line
+  text ETX "STORE8 - - 1 V_cenvp r0"  do a_line
   text ETX "CALL "  do a_t  gf = mf - 1  do a_fname  do a_nl
   text ETX "LOAD8 r11 - - 1 V_B_CA"  do a_line
   text ETX "STORE8 r11 - 1 0 r0"  do a_line

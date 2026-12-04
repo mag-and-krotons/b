@@ -7,7 +7,7 @@ through `SYS` (the syscall instruction).
 Registers r0..r15 are the machine's own, by number: r0 rax, r1 rcx, r2 rdx, r3 rbx, r4 rsp, r5 rbp, r6 rsi, r7 rdi,
 r8..r15. Every value is 64 bits.
 
-    SET rd n|label        rd = n (or the address of a data label)
+    SET rd n|label        rd = n (or the address of a data label, or of a label in the code)
     COPY rd rs            rd = rs
     ADD SUB MUL AND OR XOR rd rs          rd = rd op rs
     ADDI SUBI ANDI CMPI rd n              with a 32-bit immediate
@@ -28,7 +28,7 @@ Comments start with ';'. Execution begins at the first instruction.
 
     python3 bas.py program.s -o program
 """
-import struct, sys
+import re, struct, sys
 
 CODE, DATA = 0x400000, 0x10000000
 REGS = {f"r{i}": i for i in range(16)}
@@ -86,6 +86,7 @@ class Asm:
         self.data = {}         # data labels: offset in data
         self.dbytes = bytearray()
         self.fix = []          # (position of rel32, label, line)
+        self.absfix = []       # (position of a code label's address, label, line)
 
     def reg(self, t):
         if t not in REGS:
@@ -143,6 +144,11 @@ class Asm:
             self.dalign(); self.data[a[0]] = len(self.dbytes); self.dbytes += a[1]
         elif op == "SPACE":
             self.dalign(); self.data[a[0]] = len(self.dbytes); self.dbytes += bytes(self.num(a[1]))
+        elif op == "SET" and not isinstance(a[1], bytes) and re.match(r"[A-Za-z_]\w*$", a[1]) and a[1] not in self.data:
+            d = self.reg(a[0])                 # a code label: its address, known once every label is
+            c += rex(0, 0, 0, d) + bytes([0xB8 + (d & 7)])
+            self.absfix.append((len(c), a[1], ln))
+            c += b"\0\0\0\0"
         elif op == "SET":
             d = self.reg(a[0]); v = self.num(a[1]) & (2**64 - 1)
             if v < 2**32:
@@ -263,6 +269,10 @@ class Asm:
             if label not in self.labels:
                 raise Error(f"line {ln}: no label {label}")
             self.code[pos:pos + 4] = struct.pack("<i", self.labels[label] - (pos + 4))
+        for pos, label, ln in self.absfix:
+            if label not in self.labels:
+                raise Error(f"line {ln}: no label {label}")
+            self.code[pos:pos + 4] = struct.pack("<I", CODE + 64 + 2 * 56 + self.labels[label])
 
     def elf(self):
         hdr = 64 + 2 * 56

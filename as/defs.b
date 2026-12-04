@@ -21,6 +21,7 @@ whole FXP u64       ; jumps: where their distance goes, the label's name, the li
 whole FXO u64
 whole FXN u64
 whole FXL u64
+whole FXK u8        ; per fix: 0 a jump's distance, 1 a code label's address (SET)
 whole MN u8         ; the instructions' names
 whole OH u64        ; instruction names by hash: hash, id
 whole OI u64
@@ -260,7 +261,7 @@ act ajump {  ; the opcode bytes are written; the distance goes in when every lab
 }
 
 act line {  ; one line of code
-  shares bv cp hl ho jt lk0 ln lval mb mreg mrm mx nt nv oid rb rforce rr rv rw rx ti
+  shares bv cp hl ho jt lfound lk0 ln lval mb mreg mrm mx nfix nt nv oid rb rforce rr rv rw rx ti
   when nt == 0 { next0 = 1 } else { next0 = 0 }
   when next0 == 0 {
     ; a label
@@ -273,6 +274,22 @@ act line {  ; one line of code
       when oid == 48 or oid == 49 { oid = 0 }
       when oid == 1 {                                     ; SET
         ti = 1  do areg  d = rv
+        ; a name that is no data label: a label in the code, its address put in when every label is known
+        c0 = ASRC[TS[2]]
+        isname = 0
+        when (c0 >= 65 and c0 <= 90) or (c0 >= 97 and c0 <= 122) or c0 == 95 { isname = 1 }
+        walk pj from 0 to TLN[2] { when ASRC[TS[2] + pj] == 43 { isname = 0 } }
+        when isname == 1 {
+          ho = TS[2]  hl = TLN[2]  lk0 = 2  do label_find
+          when lfound == 1 { isname = 0 }
+        }
+        when isname == 1 {
+          rw = 0 rr = 0 rx = 0 rb = d  do rex
+          bv = 0xb8 + (d & 7)  do b1
+          FXP[nfix] = cp  FXO[nfix] = TS[2]  FXN[nfix] = TLN[2]  FXL[nfix] = ln  FXK[nfix] = 1
+          nfix += 1
+          bv = 0  do b4
+        } else {
         ti = 2  do num
         when nv < 0x100000000 {
           rw = 0 rr = 0 rx = 0 rb = d  do rex
@@ -282,6 +299,7 @@ act line {  ; one line of code
           rw = 1 rr = 0 rx = 0 rb = d  do rex
           bv = 0xb8 + (d & 7)  do b1
           bv = nv  do b8
+        }
         }
       }
       when oid == 2 {                                     ; COPY

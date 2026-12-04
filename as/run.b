@@ -16,6 +16,7 @@ make FXP #ASRC + 1
 make FXO #ASRC + 1
 make FXN #ASRC + 1
 make FXL #ASRC + 1
+make FXK #ASRC + 1
 make MEMB 8
 npool = 0
 cp = 0
@@ -46,7 +47,7 @@ walk f from 0 to nfix {
   ho = FXO[f]  hl = FXN[f]  lk0 = 1
   do label_find
   when lfound == 0 { say "line ", FXL[f] + 1, ": no label\n"  end 1 }
-  CODE.4[FXP[f]] = LV[lf] - (FXP[f] + 4)
+  when FXK[f] == 1 { CODE.4[FXP[f]] = 0x400000 + 176 + LV[lf] } else { CODE.4[FXP[f]] = LV[lf] - (FXP[f] + 4) }
 }
 ; the executable
 hdr = 176
