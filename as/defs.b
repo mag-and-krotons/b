@@ -1,7 +1,29 @@
-; as/defs: the B assembler's wholes, acts and tables (bas.py, written in B); as/run.b assembles ASRC into ELF
-; (elfn bytes). Used by bas.b (assembly from a file) and b.b (the compiler's assembly, in memory).
-; Every byte of the executable is written here, as bas.py writes it: the data first (TEXT, SPACE), then the code,
-; then every jump's distance, then the ELF header, its two segments, the code and the data.
+; as/defs: the B assembler's wholes, acts and tables; as/run.b assembles ASRC into ELF (elfn bytes). Used by bas.b
+; (assembly from a file) and b.b (the compiler's assembly, in memory).
+; Every byte of the executable is written here: the data first (TEXT, SPACE), then the code, then every jump's
+; distance, then the ELF header, its two segments, the code and the data. No other assembler, linker or library:
+; the program talks to Linux only through SYS.
+;
+; The B assembly. Registers r0..r15 are the machine's own, by number: r0 rax, r1 rcx, r2 rdx, r3 rbx, r4 rsp, r5 rbp,
+; r6 rsi, r7 rdi, r8..r15. Every value is 64 bits.
+;   SET rd n|label        rd = n (or the address of a data label)
+;   COPY rd rs            rd = rs
+;   ADD SUB MUL AND OR XOR rd rs          rd = rd op rs
+;   ADDI SUBI ANDI CMPI rd n              with a 32-bit immediate
+;   SHL SHR SAR rd        by r1's low byte (SAR keeps the sign)   SHLI SHRI SARI rd n   RORI rd n (rotate right)
+;   DIVREM rs             r0, r2 = (r2:r0) / rs, the remainder     (unsigned)
+;   CMP ra rb             set the flags from ra - rb
+;   LOAD1 LOAD2 LOAD4 LOAD8 rd base index scale disp      rd = [base + index*scale + disp], zero-extended
+;   STORE1 STORE2 STORE4 STORE8 base index scale disp rs  ('-' for no base or no index; disp may be a data label)
+;   ADDM1 ADDM2 ADDM4 ADDM8 SUBM.. base index scale disp rs    [mem] += rs  (or -=)
+;   ADDMI1 .. ADDMI8 SUBMI.. base index scale disp n          [mem] += n, -128 <= n < 128
+;   WALK rp rlimit L      the walk's step: rp += 1, and back to L while rp < rlimit   (a walk only adds)
+;   JMP L   JB JAE JE JNE JBE JA L (unsigned)   JL JGE JLE JG L (signed)
+;   CALL L   RET   PUSH r   POP r   SYS
+;   L:                    a label in the code
+;   TEXT name "bytes"     a data label holding these bytes (\n \t \\ \" \xHH)
+;   SPACE name n          a data label holding n zero bytes, 8-aligned
+; Comments start with ';'. Execution begins at the first instruction.
 
 whole ASRC u8        ; the assembly
 whole CODE u8
@@ -22,7 +44,6 @@ whole FXP u64       ; jumps: where their distance goes, the label's name, the li
 whole FXO u64
 whole FXN u64
 whole FXL u64
-whole FXK u8        ; per fix: 0 a jump's distance, 1 a code label's address (SET)
 whole MN u8         ; the instructions' names
 whole OH u64        ; instruction names by hash: hash, id
 whole OI u64
@@ -262,7 +283,7 @@ act ajump {  ; the opcode bytes are written; the distance goes in when every lab
 }
 
 act line {  ; one line of code
-  shares bv cp hl ho jt lfound lk0 ln lval mb mreg mrm mx nfix nt nv oid rb rforce rr rv rw rx ti
+  shares bv cp hl ho jt lk0 ln lval mb mreg mrm mx nt nv oid rb rforce rr rv rw rx ti
   when nt == 0 { next0 = 1 } else { next0 = 0 }
   when next0 == 0 {
     ; a label
@@ -275,22 +296,6 @@ act line {  ; one line of code
       when oid == 48 or oid == 49 { oid = 0 }
       when oid == 1 {                                     ; SET
         ti = 1  do areg  d = rv
-        ; a name that is no data label: a label in the code, its address put in when every label is known
-        c0 = ASRC[TS[2]]
-        isname = 0
-        when (c0 >= 65 and c0 <= 90) or (c0 >= 97 and c0 <= 122) or c0 == 95 { isname = 1 }
-        walk pj from 0 to TLN[2] { when ASRC[TS[2] + pj] == 43 { isname = 0 } }
-        when isname == 1 {
-          ho = TS[2]  hl = TLN[2]  lk0 = 2  do label_find
-          when lfound == 1 { isname = 0 }
-        }
-        when isname == 1 {
-          rw = 0 rr = 0 rx = 0 rb = d  do rex
-          bv = 0xb8 + (d & 7)  do b1
-          FXP[nfix] = cp  FXO[nfix] = TS[2]  FXN[nfix] = TLN[2]  FXL[nfix] = ln  FXK[nfix] = 1
-          nfix += 1
-          bv = 0  do b4
-        } else {
         ti = 2  do num
         when nv < 0x100000000 {
           rw = 0 rr = 0 rx = 0 rb = d  do rex
@@ -300,7 +305,6 @@ act line {  ; one line of code
           rw = 1 rr = 0 rx = 0 rb = d  do rex
           bv = 0xb8 + (d & 7)  do b1
           bv = nv  do b8
-        }
         }
       }
       when oid == 2 {                                     ; COPY
@@ -450,12 +454,7 @@ act line {  ; one line of code
         do b1
       }
       when oid == 47 { bv = 0x0f  do b1  bv = 0x05  do b1 }                      ; SYS
-      when oid == 67 {                                    ; CALLR: the code whose address is in the register
-        ti = 1  do areg  d = rv
-        rw = 0 rr = 0 rx = 0 rb = d  do rex
-        bv = 0xff  do b1
-        bv = 0xd0 | (d & 7)  do b1
-      }
+
     }
   }
 }
@@ -490,7 +489,7 @@ act data_line {  ; TEXT and SPACE: the data's bytes, each 8-aligned (however muc
 }
 
 ; ---- the instructions' names ----
-text MN "SET COPY ADD SUB AND OR XOR CMP MUL ADDI ORI ANDI SUBI XORI CMPI SHL SHR SAR SHLI SHRI SARI DIVREM LOAD1 LOAD2 LOAD4 LOAD8 STORE1 STORE2 STORE4 STORE8 WALK JMP JB JAE JE JNE JBE JA JL JGE JLE JG CALL RET PUSH POP SYS TEXT SPACE ADDM1 ADDM2 ADDM4 ADDM8 SUBM1 SUBM2 SUBM4 SUBM8 ADDMI1 ADDMI2 ADDMI4 ADDMI8 SUBMI1 SUBMI2 SUBMI4 SUBMI8 RORI CALLR "
+text MN "SET COPY ADD SUB AND OR XOR CMP MUL ADDI ORI ANDI SUBI XORI CMPI SHL SHR SAR SHLI SHRI SARI DIVREM LOAD1 LOAD2 LOAD4 LOAD8 STORE1 STORE2 STORE4 STORE8 WALK JMP JB JAE JE JNE JBE JA JL JGE JLE JG CALL RET PUSH POP SYS TEXT SPACE ADDM1 ADDM2 ADDM4 ADDM8 SUBM1 SUBM2 SUBM4 SUBM8 ADDMI1 ADDMI2 ADDMI4 ADDMI8 SUBMI1 SUBMI2 SUBMI4 SUBMI8 RORI "
 make OH 80
 make OI 80
 nops = 0

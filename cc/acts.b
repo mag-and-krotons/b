@@ -113,10 +113,7 @@ act ac_list {  ; every statement in list ac_l
       }
     } else when k == 41 {
       when ACTOF[N1[s]] != 0 { CALLA[ncalls] = ac_i  CALLB[ncalls] = ACTOF[N1[s]] - 1  ncalls += 1 }
-    } else when k == 49 {
-      ; code another language made: it may read and write anything
-      ac_e = N2[s]  do ac_expr
-      walk q from 0 to nwd { ACCB[ac_i * nwd + q] = 0xffffffffffffffff  WRB[ac_i * nwd + q] = 0xffffffffffffffff }
+
     }
   }
 }

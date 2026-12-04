@@ -1,4 +1,4 @@
-; gen: the B assembly from the nodes (bcc.py's Gen: the analysis, the registers, values and conditions), in B.
+; gen: the B assembly from the nodes (the analysis, the registers, values and conditions), in B.
 
 whole OUTB u8       ; the assembly, line by line
 whole DTB u8        ; the program's texts, as TEXT lines
@@ -268,7 +268,7 @@ act scan {  ; list sc_l at weight sc_w, into the dict [ub, ue) and the set [wb, 
       uname = N1[s]  uw = w  do u_add
       ue_n = N2[s]  ue_w = w  do uses_e
     }
-    when k == 46 or k == 49 { ue_n = N2[s]  ue_w = w  do uses_e }
+    when k == 46 { ue_n = N2[s]  ue_w = w  do uses_e }
     when k == 48 {
       wname = N1[s]  do w_add
       uname = N1[s]  uw = w  do u_add
@@ -358,7 +358,7 @@ act scan {  ; list sc_l at weight sc_w, into the dict [ub, ue) and the set [wb, 
     } else when k == 39 {
       wwh = N1[s]  do w_whole
       wwh = N2[s]  do w_whole
-    } else when k == 38 or k == 42 or k == 40 or k == 41 or k == 49 {
+    } else when k == 38 or k == 42 or k == 40 or k == 41 {
       when k == 38 or k == 42 { ue_n = N2[s]  ue_w = w  do uses_e }
       when k == 40 {
         items = N5[s]
@@ -371,7 +371,6 @@ act scan {  ; list sc_l at weight sc_w, into the dict [ub, ue) and the set [wb, 
         }
       }
       when k == 41 { wname = star  do w_add }
-      when k == 49 { wname = star  do w_add }
     }
   }
 }

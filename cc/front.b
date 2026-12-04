@@ -1,4 +1,4 @@
-; front: the compiler's names, `use`, and tokens (bcc.py's expand and lex), in B.
+; front: the compiler's names, `use`, and tokens, in B.
 
 whole ARGP u8       ; the path of the program compiled
 whole SYMB u8       ; every name's bytes, one after another
@@ -334,7 +334,7 @@ act hexval {
 ; the keywords are the first names: their number is their keyword
 act keywords {
   shares ibn nkw nsym
-  text KWT "whole act walk from to by when else close next take make give say do end swap hex arg and or not args path secret list name random merge meet reach listen for pass hear part text raw local runnable shares drop run start wait pause dir view sys call "
+  text KWT "whole act walk from to by when else close next take make give say do end swap hex arg and or not args path secret list name random merge meet reach listen for pass hear part text raw local runnable shares drop run start wait pause dir view sys "
   st0 = 0
   walk q from 0 to #KWT {
     when KWT[q] == 32 {

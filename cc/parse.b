@@ -1,4 +1,4 @@
-; parse: the program's tokens into nodes (bcc.py's Parser, fold and merge_of), in B.
+; parse: the program's tokens into nodes (and constants folded, merge written out), in B.
 ;
 ; A node: its kind (NK) and up to five fields (N1 .. N5), and its line.
 ;   values:  1 number (N1 value)  2 position (N1 name)  3 args  4 at (N1 whole, N2 width, N3 scale, N4 index)
@@ -13,7 +13,7 @@
 ;            39 swap (N1, N2)  40 say (N5 items)  41 do (N1 act)  42 end (N2 status)
 ;            43 drop (N2 place)  44 run (N1 name, N2 whole, N3 place, N4 1 run / 0 start, N5 1 if a place)
 ;            45 wait (N1 name, N2 program)  46 pause (N2 milliseconds)  47 dir (N2 place)
-;            48 sys (N1 name, N5 the number and arguments: a list)  49 call (N2 the address)
+;            48 sys (N1 name, N5 the number and arguments: a list)
 ;   places:  50 arg (N2 number)  51 path (N1 whole)
 ;   items:   60 text (N1 text)  61 raw (N1 whole, N2 count)  62 a number (N2)  63 hex (N2 value, N3 width)
 ;   70 a list (N1 where it begins in LP, N2 how many)
@@ -309,9 +309,6 @@ act p_stmt {
       psym = w  pc = 35  do prefixed  mvs = sym  do mvar  mt = rn  me = b  mo = 30  do mset  do lpush
       lfrom = from0  do lend
       kk = 31  f5 = rn  fl = line  do nd
-    } else when k == 49 {                               ; call E
-      do p_expr  a = rn
-      kk = 49  f1 = 0  f2 = a  fl = line  do nd
     } else when k == 48 {                               ; sys NAME N, A, ...
       do take_name  do vname  v = sym
       from0 = lsp
@@ -718,7 +715,7 @@ act fold {  ; rn: node rn, a bin of two numbers made one number
   }
 }
 
-; ---- merge D A B, as bcc.py's merge_of writes it out ----
+; ---- merge D A B, written out ----
 act mvar {
   shares f1 fl kk mvs
   kk = 2  f1 = mvs  fl = 0  do nd
