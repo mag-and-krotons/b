@@ -6,6 +6,7 @@
 whole ASRC u8        ; the assembly
 whole CODE u8
 whole DB u8         ; the data's bytes
+whole DB2 u8        ; the data's bytes, moved when DB grows
 whole ELF u8
 whole TS u64        ; this line's tokens: where each starts, how long, whether it is text in quotes
 whole TLN u64
@@ -459,15 +460,32 @@ act line {  ; one line of code
   }
 }
 
-act data_line {  ; TEXT and SPACE: the data's bytes, each 8-aligned
-  shares dp hl ho lk0 lval nv oid ti
+act db_room {  ; DB holds at least dp + dneed bytes: made larger, what it holds kept, when it would not
+  shares dneed dp
+  when dp + dneed + 8 > #DB {
+    n = 2 * #DB
+    when n < dp + dneed + 8 { n = dp + dneed + 8 }
+    make DB2 n
+    walk j from 0 to dp { DB2[j] = DB[j] }
+    swap DB DB2
+  }
+}
+act data_line {  ; TEXT and SPACE: the data's bytes, each 8-aligned (however much data a program asks for)
+  shares dneed dp hl ho lk0 lval nv oid ti
   do opcode
   when oid == 48 or oid == 49 {
+    dneed = 8  do db_room
     walk { close when dp % 8 == 0  DB[dp] = 0  dp += 1 }
     ho = TS[1]  hl = TLN[1]  lk0 = 2  lval = dp
     do label_add
-    when oid == 48 { walk tq from 0 to TLN[2] { DB[dp] = ASTRB[TS[2] + tq]  dp += 1 } }
-    else { ti = 2  do num  walk tq from 0 to nv { DB[dp] = 0  dp += 1 } }
+    when oid == 48 {
+      dneed = TLN[2]  do db_room
+      walk tq from 0 to TLN[2] { DB[dp] = ASTRB[TS[2] + tq]  dp += 1 }
+    } else {
+      ti = 2  do num
+      dneed = nv  do db_room
+      walk tq from 0 to nv { DB[dp] = 0  dp += 1 }
+    }
   }
 }
 

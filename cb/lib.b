@@ -34,6 +34,10 @@ act c_init {  ; the library ready: arguments, memory, the three standard files
   cenvp = 0
   fd0 = 0  fl0 = 1  do file_new  cstdin = hp
   fd0 = 1  fl0 = 2  do file_new  cstdout = hp
+  ; on a terminal, by lines (as glibc does); else as the buffer fills
+  hn = 64  do h_alloc
+  sys tt 16, 1, 0x5401, hp
+  when tt == 0 { view VX from cstdout for 8  VX[6] = VX[6] | 32 }
   fd0 = 2  fl0 = 6  do file_new  cstderr = hp
 }
 
@@ -321,6 +325,11 @@ act file_put {  ; the fn bytes at fpb to file ff: through its buffer, or straigh
       view VB from VX[1] + VX[3] for fn
       walk j from 0 to fn { VB[j] = VA[j] }
       VX[3] += fn
+      when (VX[6] & 32) != 0 {
+        nl = 0
+        walk j from 0 to fn { when VA[j] == 10 { nl = 1  close } }
+        when nl == 1 { do file_flush }
+      }
     }
   }
 }
@@ -578,16 +587,31 @@ act is_space {  ; ys: c0 is white space
   ys = 0
   when c0 == 32 or (c0 >= 9 and c0 <= 13) { ys = 1 }
 }
-act c_sscanf {  ; what the format at CA[1] reads from the string at CA[0]: d i u x X s c, widths, hh h l ll z
-  shares c0 cret sl sp ys
-  local q i ai c n got lng width conv v neg dgt anyd b0 dst
-  sp = CA[0]  do str_len
-  view VB from CA[0] for sl + 1
-  sp = CA[1]  do str_len
-  view VA from CA[1] for sl + 1
+act in_peek {  ; ich: the next character of what is being read (256: there is none)
+  shares fgot ff ich imode ipos
+  when imode == 0 {
+    view VB from ipos for 1
+    ich = VB[0]
+    when ich == 0 { ich = 256 }
+  } else {
+    view VX from ff for 8
+    when VX[4] >= VX[5] { do file_fill  view VX from ff for 8 }
+    ich = 256
+    when VX[4] < VX[5] { view VB from VX[1] + VX[4] for 1  ich = VB[0] }
+  }
+}
+act in_adv {  ; past the next character
+  shares ff imode ipos
+  when imode == 0 { ipos += 1 } else { view VX from ff for 8  VX[4] += 1 }
+}
+act scan_run {  ; what the format at sfmt reads from the string at ipos (imode 0) or the file ff (imode 1), into the
+  ; pointers in CA from sai on: d i u x X s c, widths, hh h l ll z; cret: how many were stored, or EOF
+  shares c0 cret ff fgot ich imode ipos sai sfmt sl sp ys
+  local q ai c n got lng width conv v neg dgt anyd b0 dst k
+  sp = sfmt  do str_len
+  view VA from sfmt for sl + 1
   q = 0
-  i = 0
-  ai = 2
+  ai = sai
   n = 0
   got = 0
   walk {
@@ -595,13 +619,14 @@ act c_sscanf {  ; what the format at CA[1] reads from the string at CA[0]: d i u
     close when c == 0
     c0 = c  do is_space
     when ys == 1 {
-      walk { c0 = VB[i]  do is_space  close when ys == 0  i += 1 }
+      walk { do in_peek  close when ich == 256  c0 = ich  do is_space  close when ys == 0  do in_adv }
       q += 1
       next
     }
     when c != 37 {
-      close when VB[i] != c
-      i += 1
+      do in_peek
+      close when ich != c
+      do in_adv
       q += 1
       next
     }
@@ -620,30 +645,32 @@ act c_sscanf {  ; what the format at CA[1] reads from the string at CA[0]: d i u
     q += 1
     when width == 0 { width = 1 << 40 }
     when conv == 99 {
-      when VB[i] == 0 { close }
+      do in_peek
+      when ich == 256 { close }
       when width == 1 << 40 { width = 1 }
       view VC from CA[ai] for width
-      walk j from 0 to width { close when VB[i] == 0  VC[j] = VB[i]  i += 1 }
+      walk j from 0 to width { do in_peek  close when ich == 256  VC[j] = ich  do in_adv }
       ai += 1
       n += 1
       next
     }
     ; s and the numbers skip white space first
-    walk { c0 = VB[i]  do is_space  close when ys == 0  i += 1 }
-    when VB[i] == 0 { close }
+    walk { do in_peek  close when ich == 256  c0 = ich  do is_space  close when ys == 0  do in_adv }
+    do in_peek
+    when ich == 256 { close }
     got = 1
     when conv == 115 {
       dst = CA[ai]
       k = 0
       walk {
-        c0 = VB[i]
-        close when c0 == 0 or k >= width
-        do is_space
+        do in_peek
+        close when ich == 256 or k >= width
+        c0 = ich  do is_space
         close when ys == 1
         view VC from dst + k for 1
-        VC[0] = c0
+        VC[0] = ich
         k += 1
-        i += 1
+        do in_adv
       }
       view VC from dst + k for 1
       VC[0] = 0
@@ -655,25 +682,28 @@ act c_sscanf {  ; what the format at CA[1] reads from the string at CA[0]: d i u
     when conv == 120 or conv == 88 { b0 = 16 }
     neg = 0
     k = 0
-    when (VB[i] == 45 or VB[i] == 43) and width > 0 {
-      when VB[i] == 45 { neg = 1 }
-      i += 1
+    do in_peek
+    when (ich == 45 or ich == 43) and width > 0 {
+      when ich == 45 { neg = 1 }
+      do in_adv
       k += 1
     }
-    when b0 == 16 and width - k >= 2 and VB[i] == 48 and (VB[i + 1] == 120 or VB[i + 1] == 88) { i += 2  k += 2 }
     v = 0
     anyd = 0
     walk {
       close when k >= width
-      c = VB[i]
+      do in_peek
+      c = ich
       dgt = 99
       when c >= 48 and c <= 57 { dgt = c - 48 }
       when b0 == 16 and c >= 97 and c <= 102 { dgt = c - 87 }
       when b0 == 16 and c >= 65 and c <= 70 { dgt = c - 55 }
+      ; a 0x before hexadecimal digits
+      when b0 == 16 and anyd == 1 and v == 0 and k == 1 and (c == 120 or c == 88) { do in_adv  k += 1  anyd = 0  next }
       close when dgt >= b0
       v = v * b0 + dgt
       anyd = 1
-      i += 1
+      do in_adv
       k += 1
     }
     when anyd == 0 { close }
@@ -687,8 +717,19 @@ act c_sscanf {  ; what the format at CA[1] reads from the string at CA[0]: d i u
     n += 1
   }
   ; nothing read and the input over: EOF
-  when n == 0 and got == 0 and VB[i] == 0 { n = 0xffffffffffffffff }
+  do in_peek
+  when n == 0 and got == 0 and ich == 256 { n = 0xffffffffffffffff }
   cret = n
+}
+act c_sscanf {
+  shares c0 cret ff fgot ich imode ipos sai sfmt sl sp ys
+  imode = 0  ipos = CA[0]  sfmt = CA[1]  sai = 2
+  do scan_run
+}
+act c_fscanf {
+  shares c0 cret ff fgot ich imode ipos sai sfmt sl sp ys
+  imode = 1  ff = CA[0]  sfmt = CA[1]  sai = 2
+  do scan_run
 }
 
 ; ---- errors ----
@@ -1109,4 +1150,347 @@ act c_qsort {
     hp = tmp  do h_free
   }
   cret = 0
+}
+
+; ---- more of Linux, as C calls it ----
+act c_socket {
+  shares cerrno cret sr
+  sys sr 41, CA[0] & 0xffffffff, CA[1] & 0xffffffff, CA[2] & 0xffffffff  do sys_ret
+}
+act c_connect {
+  shares cerrno cret sr
+  sys sr 42, CA[0], CA[1], CA[2] & 0xffffffff  do sys_ret
+}
+act c_accept {
+  shares cerrno cret sr
+  sys sr 43, CA[0], CA[1], CA[2]  do sys_ret
+}
+act c_bind {
+  shares cerrno cret sr
+  sys sr 49, CA[0], CA[1], CA[2] & 0xffffffff  do sys_ret
+}
+act c_listen {
+  shares cerrno cret sr
+  sys sr 50, CA[0], CA[1] & 0xffffffff  do sys_ret
+}
+act c_getsockname {
+  shares cerrno cret sr
+  sys sr 51, CA[0], CA[1], CA[2]  do sys_ret
+}
+act c_setsockopt {
+  shares cerrno cret sr
+  sys sr 54, CA[0], CA[1] & 0xffffffff, CA[2] & 0xffffffff, CA[3], CA[4] & 0xffffffff  do sys_ret
+}
+act c_getsockopt {
+  shares cerrno cret sr
+  sys sr 55, CA[0], CA[1] & 0xffffffff, CA[2] & 0xffffffff, CA[3], CA[4]  do sys_ret
+}
+act c_fcntl {
+  shares cerrno cret sr
+  sys sr 72, CA[0], CA[1] & 0xffffffff, CA[2]  do sys_ret
+}
+act c_select {
+  shares cerrno cret sr
+  sys sr 23, CA[0] & 0xffffffff, CA[1], CA[2], CA[3], CA[4]  do sys_ret
+}
+act c_mkdir {
+  shares cerrno cret sr
+  sys sr 83, CA[0], CA[1] & 0xffffffff  do sys_ret
+}
+act c_chmod {
+  shares cerrno cret sr
+  sys sr 90, CA[0], CA[1] & 0xffffffff  do sys_ret
+}
+act c_remove {  ; a file unlinked; a directory, removed (as glibc does)
+  shares cerrno cret sr
+  sys sr 87, CA[0]
+  when sr == 0xffffffffffffffeb { sys sr 84, CA[0] }
+  do sys_ret
+}
+act c_time {
+  shares cerrno cret sr
+  sys sr 201, 0  do sys_ret
+  when CA[0] != 0 and cret != 0xffffffffffffffff { view VW from CA[0] for 1  VW[0] = cret }
+}
+act c_clock_gettime {
+  shares cerrno cret sr
+  sys sr 228, CA[0] & 0xffffffff, CA[1]  do sys_ret
+}
+act c_nanosleep {
+  shares cerrno cret sr
+  sys sr 35, CA[0], CA[1]  do sys_ret
+}
+act c_htons {
+  shares cret
+  v = CA[0] & 0xffff
+  cret = ((v & 255) << 8) | (v >> 8)
+}
+act c_htonl {
+  shares cret
+  v = CA[0] & 0xffffffff
+  cret = ((v & 255) << 24) | (((v >> 8) & 255) << 16) | (((v >> 16) & 255) << 8) | (v >> 24)
+}
+act ip4_read {  ; ipok: the string at ipp is four decimal parts 0 .. 255, no leading zeros (as inet_pton reads them);
+  ; ipv: the address in network order (its bytes as they are sent)
+  shares ipok ipp ipv
+  view VA from ipp for 1 << 30
+  j = 0
+  ipok = 1
+  ipv = 0
+  walk pt from 0 to 4 {
+    when pt > 0 { when VA[j] != 46 { ipok = 0  close }  j += 1 }
+    when VA[j] < 48 or VA[j] > 57 { ipok = 0  close }
+    v = 0
+    nd = 0
+    walk { close when VA[j] < 48 or VA[j] > 57  v = v * 10 + VA[j] - 48  j += 1  nd += 1 }
+    when v > 255 or (nd > 1 and VA[j - nd] == 48) { ipok = 0  close }
+    ipv = ipv | (v << (8 * pt))
+  }
+  when ipok == 1 and VA[j] != 0 { ipok = 0 }
+}
+act c_inet_pton {  ; AF_INET: 1 if read, 0 if not an address; others: -1, EAFNOSUPPORT
+  shares cerrno cret ipok ipp ipv
+  when (CA[0] & 0xffffffff) != 2 { cerrno = 97  cret = 0xffffffffffffffff } else {
+    ipp = CA[1]  do ip4_read
+    cret = 0
+    when ipok == 1 { view VB from CA[2] for 4  walk j from 0 to 4 { VB[j] = (ipv >> (8 * j)) & 255 }  cret = 1 }
+  }
+}
+act c_inet_ntop {  ; AF_INET: a.b.c.d into dst, if it fits
+  shares cerrno cret npb pc0
+  cret = 0
+  when (CA[0] & 0xffffffff) != 2 { cerrno = 97 } else {
+    view VA from CA[1] for 4
+    npb = 0
+    walk j from 0 to 4 {
+      when j > 0 { pc0 = 46  do pb_put }
+      v = VA[j]
+      when v >= 100 { pc0 = 48 + v / 100  do pb_put }
+      when v >= 10 { pc0 = 48 + (v / 10) % 10  do pb_put }
+      pc0 = 48 + v % 10  do pb_put
+    }
+    when npb + 1 > (CA[3] & 0xffffffff) { cerrno = 28 } else {
+      view VB from CA[2] for npb + 1
+      walk j from 0 to npb { VB[j] = PB[j] }
+      VB[npb] = 0
+      cret = CA[2]
+    }
+  }
+}
+act ai_add {  ; an addrinfo for family aif (2: IPv4 aip4 in network order; 10: IPv6 ::1 if ai6one, else ::), port aport,
+  ; socket type ast, flags 0, protocol TCP for a stream; joined after ailast (0: it is the first, in aifirst)
+  shares aifirst ai6one aif ailast aip4 aport ast hn hp
+  local a sa
+  hn = 48 + 28  do h_alloc
+  a = hp
+  sa = a + 48
+  view VB from a for 76
+  walk j from 0 to 76 { VB[j] = 0 }
+  view VX from a for 6
+  VX[0] = (aif << 32)
+  when ast == 1 { VX[1] = ast | (6 << 32) } else { VX[1] = ast | (17 << 32) }
+  when ast == 0 { VX[1] = 0 }
+  when aif == 2 { VX[2] = 16 } else { VX[2] = 28 }
+  VX[3] = sa
+  view VB from sa for 28
+  VB[0] = aif & 255
+  VB[2] = (aport >> 8) & 255
+  VB[3] = aport & 255
+  when aif == 2 { walk j from 0 to 4 { VB[4 + j] = (aip4 >> (8 * j)) & 255 } }
+  when aif == 10 and ai6one == 1 { VB[23] = 1 }
+  when ailast == 0 { aifirst = a } else { view VX from ailast for 6  VX[5] = a }
+  ailast = a
+}
+act c_getaddrinfo {  ; numeric IPv4, IPv6's ::1 and ::, and localhost (::1, then 127.0.0.1, as glibc gives them); no
+  ; host: the wildcard when passive, else the loopback. A name needing DNS: EAI_NONAME (-2)
+  shares aifirst ai6one aif ailast aip4 aport ast cret hn hp ipok ipp ipv
+  local host port hints fam st fl pv i n6
+  host = CA[0]
+  port = CA[1]
+  hints = CA[2]
+  fam = 0  st = 0  fl = 0
+  when hints != 0 { view VX from hints for 2  fl = VX[0] & 0xffffffff  fam = VX[0] >> 32  st = VX[1] & 0xffffffff }
+  aport = 0
+  when port != 0 {
+    view VA from port for 1 << 20
+    i = 0
+    walk { close when VA[i] < 48 or VA[i] > 57  aport = aport * 10 + VA[i] - 48  i += 1 }
+  }
+  ailast = 0
+  aifirst = 0
+  ast = st
+  cret = 0
+  when host == 0 {
+    ; passive: the wildcard; else the loopback
+    when fam == 10 or fam == 0 { aif = 10  ai6one = 1  when (fl & 1) != 0 { ai6one = 0 }  do ai_add }
+    when fam == 2 or fam == 0 { aif = 2  aip4 = 0x0100007f  when (fl & 1) != 0 { aip4 = 0 }  do ai_add }
+  } else {
+    ipp = host  do ip4_read
+    view VA from host for 16
+    when ipok == 1 {
+      when fam == 2 or fam == 0 { aif = 2  aip4 = ipv  do ai_add } else { cret = 0xfffffffffffffff7 }
+    } else when VA[0] == 108 and VA[1] == 111 and VA[2] == 99 and VA[3] == 97 and VA[4] == 108 and VA[5] == 104 and VA[6] == 111 and VA[7] == 115 and VA[8] == 116 and VA[9] == 0 {
+      when fam == 10 or fam == 0 { aif = 10  ai6one = 1  do ai_add }
+      when fam == 2 or fam == 0 { aif = 2  aip4 = 0x0100007f  do ai_add }
+    } else when VA[0] == 58 and VA[1] == 58 and (VA[2] == 0 or (VA[2] == 49 and VA[3] == 0)) {
+      when fam == 10 or fam == 0 { aif = 10  ai6one = 0  when VA[2] == 49 { ai6one = 1 }  do ai_add } else { cret = 0xfffffffffffffff7 }
+    } else { cret = 0xfffffffffffffffe }
+  }
+  when cret == 0 and aifirst == 0 { cret = 0xfffffffffffffff7 }
+  when cret == 0 { view VW from CA[3] for 1  VW[0] = aifirst }
+}
+act c_freeaddrinfo {
+  shares hp
+  a = CA[0]
+  walk {
+    close when a == 0
+    view VX from a for 6
+    nx = VX[5]
+    hp = a  do h_free
+    a = nx
+  }
+}
+
+; ---- directories ----
+act c_opendir {  ; a DIR: the directory's fd, a buffer of 32768 bytes, where in it, how much is in it
+  shares cerrno cret hn hp sr
+  sys sr 2, CA[0], 0x90000, 0  do sys_ret
+  when cret != 0xffffffffffffffff {
+    fd = cret
+    hn = 32 + 32768  do h_alloc
+    view VX from hp for 4
+    VX[0] = fd  VX[1] = hp + 32  VX[2] = 0  VX[3] = 0
+    cret = hp
+  } else { cret = 0 }
+}
+act c_readdir {  ; the next entry (glibc's order: getdents64's), or 0
+  shares cret
+  d = CA[0]
+  view VX from d for 4
+  when VX[2] >= VX[3] {
+    sys k 217, VX[0], VX[1], 32768
+    view VX from d for 4
+    VX[2] = 0
+    VX[3] = 0
+    when k < 0x8000000000000000 { VX[3] = k }
+  }
+  cret = 0
+  when VX[2] < VX[3] {
+    e = VX[1] + VX[2]
+    view VB from e + 16 for 2
+    VX[2] += VB[0] | (VB[1] << 8)
+    cret = e
+  }
+}
+act c_closedir {
+  shares cret hp
+  d = CA[0]
+  view VX from d for 4
+  sys z 3, VX[0]
+  hp = d  do h_free
+  cret = 0
+}
+
+; ---- strings: strtok, strtoull ----
+act c_strtok {  ; the next run of what is not in delim, from s (or where the last left off)
+  shares cret stok
+  local p dl
+  p = CA[0]
+  when p == 0 { p = stok }
+  cret = 0
+  when p != 0 {
+    view VB from CA[1] for 1 << 20
+    dl = 0
+    walk { close when VB[dl] == 0  dl += 1 }
+    view VA from p for 1 << 40
+    j = 0
+    walk {
+      close when VA[j] == 0
+      isd = 0
+      walk k from 0 to dl { when VB[k] == VA[j] { isd = 1  close } }
+      close when isd == 0
+      j += 1
+    }
+    when VA[j] == 0 { stok = 0 } else {
+      cret = p + j
+      walk {
+        close when VA[j] == 0
+        isd = 0
+        walk k from 0 to dl { when VB[k] == VA[j] { isd = 1  close } }
+        close when isd == 1
+        j += 1
+      }
+      when VA[j] == 0 { stok = 0 } else { VA[j] = 0  stok = p + j + 1 }
+    }
+  }
+}
+act c_strtoull {  ; white space, a sign, 0x for base 16 (or 0); too large: the largest, ERANGE; end where it stopped
+  shares c0 cerrno cret ys
+  local s base j neg v any over d0
+  s = CA[0]
+  base = CA[2] & 0xffffffff
+  view VA from s for 1 << 40
+  j = 0
+  walk { c0 = VA[j]  do is_space  close when ys == 0  j += 1 }
+  neg = 0
+  when VA[j] == 45 { neg = 1  j += 1 } else when VA[j] == 43 { j += 1 }
+  when (base == 16 or base == 0) and VA[j] == 48 and (VA[j + 1] == 120 or VA[j + 1] == 88) {
+    c = VA[j + 2]
+    when (c >= 48 and c <= 57) or (c >= 97 and c <= 102) or (c >= 65 and c <= 70) { j += 2  base = 16 }
+  }
+  when base == 0 { when VA[j] == 48 { base = 8 } else { base = 10 } }
+  v = 0
+  any = 0
+  over = 0
+  walk {
+    c = VA[j]
+    d0 = 99
+    when c >= 48 and c <= 57 { d0 = c - 48 } else when c >= 97 and c <= 122 { d0 = c - 87 } else when c >= 65 and c <= 90 { d0 = c - 55 }
+    close when d0 >= base
+    when v > (0xffffffffffffffff - d0) / base { over = 1 } else { v = v * base + d0 }
+    any = 1
+    j += 1
+  }
+  when CA[1] != 0 {
+    view VW from CA[1] for 1
+    when any == 1 { VW[0] = s + j } else { VW[0] = s }
+  }
+  when over == 1 { cerrno = 34  cret = 0xffffffffffffffff } else { cret = v  when neg == 1 { cret = 0 - v } }
+}
+
+; ---- system: /bin/sh -c the command, its raw wait status ----
+act c_system {
+  shares cenvp cret hn hp sl sp
+  local cmd a w st
+  cmd = CA[0]
+  sp = cmd  do str_len
+  hn = 64  do h_alloc
+  a = hp
+  view VB from a for 64
+  text VC "/bin/sh"
+  walk j from 0 to 7 { VB[32 + j] = VC[j] }
+  VB[39] = 0
+  VB[40] = 45  VB[41] = 99  VB[42] = 0
+  view VX from a for 4
+  VX[0] = a + 32 + 5
+  VX[1] = a + 40
+  VX[2] = cmd
+  VX[3] = 0
+  ; the child's name: sh
+  sys pid 57
+  when pid == 0 {
+    sys z 59, a + 32, a, cenvp
+    sys z 60, 127
+  }
+  st = 0xffffffffffffffff
+  when pid < 0x8000000000000000 {
+    hn = 8  do h_alloc
+    w = hp
+    sys z 61, pid, w, 0, 0
+    view VX from w for 1
+    st = VX[0] & 0xffffffff
+    hp = w  do h_free
+  }
+  hp = a  do h_free
+  cret = st
 }
