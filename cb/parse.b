@@ -6,13 +6,14 @@
 ; Types (TYK): 1 void 2 char 3 signed char 4 unsigned char 5 short 6 unsigned short 7 int 8 unsigned 9 long
 ;   10 unsigned long 11 double, 12 pointer (TYB to), 13 array (TYB of, TYN how many), 14 struct (TYN: which),
 ;   15 function (TYB returns, TYN, TYP: its parameters in PAR, TYV 1 if more may follow).
-; Expressions (NK): 1 number (NX) 2 string (N1 first token, N2 how many) 3 name (N1 symbol) 4 call (N1 callee, N2
+; Expressions (NK): 1 number (NX) 2 string (N1 first token, N2 how many) 3 name (N1 its kind: 1 global, 2 local,
+;   3 function; N2 its place: the global's or function's number, or the local's offset below the frame) 4 call (N1 callee, N2
 ;   arguments in LS from, N3 how many) 5 member (N1 struct, N2 field) 6 member through a pointer 7 index 8 unary
 ;   (N2: 1 -, 2 ~, 3 !, 4 +) 9 binary (N3 operator) 10 assignment (N3: 0 or the operator) 11 ?: 12 , 13 cast
 ;   15 & 16 * 17 ++/-- before (N2 1 or -1) 18 after 19 a double constant (N1 its token)
 ; Statements: 30 block (N1 in LS from, N2 how many) 31 expression 32 if (N1, N2, N3 or 0) 33 while 34 for (N1 N2 N3
 ;   each or 0, N4 body) 35 do (N1 body, N2 condition) 36 return (N1 or 0) 37 break 38 continue 39 a local's
-;   start (N1 symbol, N2 its initializer or 0) 40 nothing 41 an initializer list (N1 in LS from, N2 how many)
+;   start (N1 its offset below the frame, N2 its initializer or 0, NT its type) 40 nothing 41 an initializer list (N1 in LS from, N2 how many)
 ; Operators (N3 of 9 and 10): the punctuator's class (TC): * / % + - << >> < > <= >= == != & ^ | && ||
 use "pre.b"
 
@@ -45,15 +46,22 @@ whole SYTK u32
 whole SYK u8
 whole SYTY u32
 whole SYV u64
+whole SYST u8        ; per name: 1 if static (seen only in its own file)
 whole SCS u32       ; scopes: where each began
 whole GVS u32       ; globals: symbol, initializer, defined here
 whole GVI u32
 whole GVD u8
+whole GVT u32       ; per global: its type, its name (a token)
+whole GVTK u32
 whole FNS u32       ; functions: symbol, body, frame size, first parameter symbol, how many
 whole FNB u32
 whole FNF u64
 whole FNP u32
 whole FNPC u32
+whole FNTY u32      ; per function: its type, its name (a token)
+whole FNTK u32
+whole FPO u64       ; parameters, from FNP: each one's offset below the frame and type
+whole FPT u32
 whole EK u8         ; the tree
 whole E1 u32
 whole E2 u32
@@ -67,7 +75,7 @@ whole LT u32
 whole CTX u8        ; a message's text
 
 act parse_start {
-  shares kc nfd nfn ngv nkh nls nlt knn npar npt nsc nst nsy ntg nty ta th
+  shares kc knn nfd nfn nfp ngv nkh nls nlt npar npt nsc nst nsy ntg nty ta th
   make TC npt + 1
   make KH 1024
   make KV 1024
@@ -77,10 +85,12 @@ act parse_start {
   make SFF 1024  make SFC 1024  make SCP 1024  make STG 1024  make STT 1024
   make FDTK 8192  make FDT 8192  make FDO 8192
   make TGH 1024  make TGT 1024
-  make SYH 65536  make SYTK 65536  make SYK 65536  make SYTY 65536  make SYV 65536
+  make SYH 65536  make SYTK 65536  make SYK 65536  make SYTY 65536  make SYV 65536  make SYST 65536
   make SCS 1024
-  make GVS 8192  make GVI 8192  make GVD 8192
-  make FNS 4096  make FNB 4096  make FNF 4096  make FNP 4096  make FNPC 4096
+  make GVS 8192  make GVI 8192  make GVD 8192  make GVT 8192  make GVTK 8192
+  make FNS 4096  make FNB 4096  make FNF 4096  make FNP 4096  make FNPC 4096  make FNTY 4096  make FNTK 4096
+  make FPO 65536  make FPT 65536
+  nfp = 0
   make EK 1 << 20  make E1 1 << 20  make E2 1 << 20  make E3 1 << 20  make E4 1 << 20  make ET 1 << 20  make EX 1 << 20
   make ETK 1 << 20
   make LS 1 << 20
@@ -231,7 +241,7 @@ act sym_find {  ; sf: the name at token ta, innermost first (+1), 0 if none
 act sym_add {  ; a name: token ta, kind sk, type sty, value sv
   shares nsy sk sty sv ta th
   do tok_hash
-  SYH[nsy] = th  SYTK[nsy] = ta  SYK[nsy] = sk  SYTY[nsy] = sty  SYV[nsy] = sv
+  SYH[nsy] = th  SYTK[nsy] = ta  SYK[nsy] = sk  SYTY[nsy] = sty  SYV[nsy] = sv  SYST[nsy] = 0
   nsy += 1
 }
 act is_typename {  ; yt: the token at pp begins a type
@@ -359,7 +369,7 @@ act ex_primary {
     do sym_find
     when sf == 0 { do cperr }
     s = sf - 1
-    n1 = s  nk = 3  knt = SYTY[s]  do node
+    n1 = SYK[s]  n2 = SYV[s]  nk = 3  knt = SYTY[s]  do node
     pp += 1
   } else when c == 100 {
     pp += 1
@@ -823,7 +833,7 @@ act local_decl {  ; local declarations, from pp: each a node 39 onto LT (a name 
     else when st0 == 2 {
       sk = 1  sty = ty0  sv = ngv  do sym_add
       g = ngv + 1
-      GVS[ngv] = nsy - 1  GVI[ngv] = 0  GVD[ngv] = 1
+      GVS[ngv] = nsy - 1  GVI[ngv] = 0  GVD[ngv] = 1  GVT[ngv] = ty0  GVTK[ngv] = ta
       ngv += 1
     } else when TYK[ty0] != 13 or TYN[ty0] != 0 {
       al = TYA[ty0]
@@ -850,7 +860,7 @@ act local_decl {  ; local declarations, from pp: each a node 39 onto LT (a name 
     }
     when g != 0 { GVI[g - 1] = ini }
     when sy != 0 {
-      n1 = sy - 1  n2 = ini  nk = 39  knt = ty0  do node
+      n1 = SYV[sy - 1]  n2 = ini  nk = 39  knt = ty0  do node
       LT[nlt] = krn
       nlt += 1
     }
@@ -957,12 +967,19 @@ act statement {
 }
 
 ; ---- the program ----
-act parse_all {  ; every declaration and function in PT
-  shares bty dname fo nfn ngv nlt knn nsc nsy pp krn rt sf sk sto sty sv ta tb teq th wc npt
-  local b0 st0 pty fsym f g ini p00
+act parse_all {  ; every declaration and function in PT; a file's static names are not seen in the files after it
+  shares bty dname fo knn krn nfiles nfn nfp ngv nlt npt nsc nsy pp rt sf sk sto sty sv ta tb teq th wc
+  local b0 st0 pty fsym f g ini p00 fi
   pp = 0
+  fi = 0
   walk {
     close when pp >= npt
+    walk {
+      close when fi + 1 >= nfiles
+      close when pp < PTF[fi + 1]
+      walk i from 0 to nsy { when SYST[i] == 1 { SYH[i] = 0 } }
+      fi += 1
+    }
     when TC[pp] == 106 { pp += 1  next }
     p00 = pp
     do decl_spec
@@ -981,23 +998,26 @@ act parse_all {  ; every declaration and function in PT
         when sf != 0 { when SYK[sf - 1] == 3 { f = SYV[sf - 1] + 1 } }
         when f == 0 {
           sk = 3  sty = rt  sv = nfn  do sym_add
-          FNS[nfn] = nsy - 1  FNB[nfn] = 0
+          when st0 == 2 { SYST[nsy - 1] = 1 }
+          FNS[nfn] = nsy - 1  FNB[nfn] = 0  FNTY[nfn] = rt  FNTK[nfn] = ta
           nfn += 1
           f = nfn
-        } else { SYTY[FNS[f - 1]] = rt }
+        } else { SYTY[FNS[f - 1]] = rt  FNTY[f - 1] = rt }
         when TC[pp] == 104 {
           ; its body: the parameters are its first locals
           fsym = FNS[f - 1]
           SCS[nsc] = nsy
           nsc += 1
           fo = 0
-          FNP[f - 1] = nsy
+          FNP[f - 1] = nfp
           FNPC[f - 1] = TYP[rt]
           walk j from 0 to TYP[rt] {
             pty = PAR[TYN[rt] + j]
             fo = (fo + TYS[pty] + 7) / 8 * 8
             ta = PT[PAR[TYN[rt] + j + 32768]]
             sk = 2  sty = pty  sv = fo  do sym_add
+            FPO[nfp] = fo  FPT[nfp] = pty
+            nfp += 1
           }
           do block
           FNB[f - 1] = krn
@@ -1018,11 +1038,12 @@ act parse_all {  ; every declaration and function in PT
         }
         when g == 0 {
           sk = 1  sty = rt  sv = ngv  do sym_add
-          GVS[ngv] = nsy - 1  GVI[ngv] = ini  GVD[ngv] = 0
+          when st0 == 2 { SYST[nsy - 1] = 1 }
+          GVS[ngv] = nsy - 1  GVI[ngv] = ini  GVD[ngv] = 0  GVT[ngv] = rt  GVTK[ngv] = ta
           g = ngv + 1
           ngv += 1
         }
-        when st0 != 3 { GVD[g - 1] = 1  SYTY[GVS[g - 1]] = rt }
+        when st0 != 3 { GVD[g - 1] = 1  SYTY[GVS[g - 1]] = rt  GVT[g - 1] = rt }
         when ini != 0 { GVI[g - 1] = ini }
       }
       close when TC[pp] != 107

@@ -1,0 +1,552 @@
+; cb/lib: the C library the programs cb builds are given, in B, on Linux alone. Every function is a B act c_NAME: its
+; arguments in CA (as cb puts them, each 64 bits), how many in cnarg, its value in cret. C's memory is seen through
+; views (a whole is only where it begins and how many it holds); Linux is reached by sys.
+;
+; Memory: blocks of 2^k bytes (k >= 5), 16 of them a header holding k; a freed block is the next of its size given.
+; A FILE: 8 words: fd, buffer, its size, bytes in it, read position, read end, flags (1 read, 2 write, 4 unbuffered,
+; 8 at the end, 16 an error), 0.
+
+whole CA u64        ; the arguments
+whole FLH u64       ; per size 2^k: the first free block
+whole PB u8         ; what printf and its kin have written, and what sscanf reads
+whole VA u8         ; views of C's memory
+whole VB u8
+whole VC u8
+whole VW u64
+whole VX u64
+whole NB u8         ; a number's digits
+
+act c_init {  ; the library ready: arguments, memory, the three standard files
+  shares cerrno cret cnarg cstderr cstdin cstdout hcur hend fd0 fl0 hn hp
+  make CA 64
+  make FLH 64
+  make PB 4096
+  make NB 64
+  hcur = 0
+  hend = 0
+  cerrno = 0
+  cret = 0
+  cnarg = 0
+  fd0 = 0  fl0 = 1  do file_new  cstdin = hp
+  fd0 = 1  fl0 = 2  do file_new  cstdout = hp
+  fd0 = 2  fl0 = 6  do file_new  cstderr = hp
+}
+
+; ---- memory ----
+act h_alloc {  ; hp: room for hn bytes (a block of 2^k, its header before hp)
+  shares hcur hend hn hp
+  k = 5
+  walk { close when (1 << k) >= hn + 16  k += 1 }
+  sz = 1 << k
+  b = 0
+  when FLH[k] != 0 {
+    b = FLH[k] - 16
+    view VW from FLH[k] for 1
+    FLH[k] = VW[0]
+  } else {
+    when hend - hcur < sz {
+      ; a new region from the system: at least a megabyte
+      rs = sz
+      when rs < 1048576 { rs = 1048576 }
+      sys a 9, 0, rs, 3, 34, 18446744073709551615, 0
+      when a < 0xfffffffffffff000 {
+        hcur = a
+        hend = a + rs
+      }
+    }
+    when hend - hcur >= sz {
+      b = hcur
+      hcur += sz
+    }
+  }
+  ; none: 0, as malloc says when there is no memory
+  hp = 0
+  when b != 0 {
+    view VW from b for 2
+    VW[0] = k
+    hp = b + 16
+  }
+}
+act h_free {  ; the block at hp is free: the next of its size given
+  shares hp
+  when hp != 0 {
+    view VW from hp - 16 for 3
+    k = VW[0]
+    VW[2] = FLH[k]
+    FLH[k] = hp
+  }
+}
+act c_malloc {
+  shares cret hn hp
+  hn = CA[0]
+  do h_alloc
+  cret = hp
+}
+act c_calloc {  ; zero, even a block given before
+  shares cret hn hp
+  hn = CA[0] * CA[1]
+  do h_alloc
+  view VA from hp for hn
+  walk j from 0 to hn { VA[j] = 0 }
+  cret = hp
+}
+act c_free {
+  shares hp
+  hp = CA[0]
+  do h_free
+}
+act c_realloc {  ; the same block if it holds n bytes; else a new one, what was there copied, the old one freed
+  shares cret hn hp
+  p = CA[0]
+  n = CA[1]
+  when p == 0 {
+    hn = n  do h_alloc  cret = hp
+  } else {
+    view VW from p - 16 for 1
+    cap = (1 << VW[0]) - 16
+    when cap >= n { cret = p } else {
+      hn = n  do h_alloc
+      view VA from p for cap
+      view VB from hp for cap
+      walk j from 0 to cap { VB[j] = VA[j] }
+      q = hp
+      hp = p  do h_free
+      cret = q
+    }
+  }
+}
+
+; ---- bytes and strings ----
+act c_memcpy {
+  shares cret
+  d = CA[0]
+  s = CA[1]
+  n = CA[2]
+  view VA from s for n
+  view VB from d for n
+  walk j from 0 to n { VB[j] = VA[j] }
+  cret = d
+}
+act c_memset {
+  shares cret
+  d = CA[0]
+  c = CA[1] & 255
+  n = CA[2]
+  view VB from d for n
+  walk j from 0 to n { VB[j] = c }
+  cret = d
+}
+act c_memcmp {  ; the first byte that differs, as unsigned: negative, 0 or positive
+  shares cret
+  n = CA[2]
+  view VA from CA[0] for n
+  view VB from CA[1] for n
+  r = 0
+  walk j from 0 to n { when VA[j] != VB[j] { r = VA[j] - VB[j]  close } }
+  cret = r
+}
+act str_len {  ; sl: the length of the string at sp
+  shares sl sp
+  view VC from sp for 1 << 40
+  sl = 0
+  walk { close when VC[sl] == 0  sl += 1 }
+}
+act c_strlen {
+  shares cret sl sp
+  sp = CA[0]
+  do str_len
+  cret = sl
+}
+act c_strcmp {
+  shares cret
+  view VA from CA[0] for 1 << 40
+  view VB from CA[1] for 1 << 40
+  j = 0
+  walk { close when VA[j] != VB[j] or VA[j] == 0  j += 1 }
+  cret = VA[j] - VB[j]
+}
+act c_strncmp {
+  shares cret
+  n = CA[2]
+  view VA from CA[0] for 1 << 40
+  view VB from CA[1] for 1 << 40
+  r = 0
+  walk j from 0 to n {
+    when VA[j] != VB[j] { r = VA[j] - VB[j]  close }
+    close when VA[j] == 0
+  }
+  cret = r
+}
+
+; ---- files ----
+act file_new {  ; hp: a FILE for fd fd0, flags fl0 (writing and buffered: 65536 bytes of buffer)
+  shares fd0 fl0 hcur hend hn hp
+  hn = 64
+  do h_alloc
+  f = hp
+  bufp = 0
+  when (fl0 & 2) != 0 and (fl0 & 4) == 0 {
+    hn = 65536
+    do h_alloc
+    bufp = hp
+  }
+  view VX from f for 8
+  VX[0] = fd0  VX[1] = bufp  VX[2] = 65536  VX[3] = 0  VX[4] = 0  VX[5] = 0  VX[6] = fl0  VX[7] = 0
+  hp = f
+}
+act write_all {  ; the wn bytes at wp to fd wfd, however many calls it takes; wok 0 if one failed
+  shares wfd wn wok wp
+  q = wp
+  r = wn
+  wok = 1
+  walk {
+    close when r == 0
+    sys k 1, wfd, q, r
+    when k >= 0x8000000000000000 { wok = 0  close }
+    q += k
+    r -= k
+  }
+}
+act file_flush {  ; what file ff holds, written
+  shares ff wfd wn wok wp
+  view VX from ff for 8
+  when VX[3] > 0 {
+    wfd = VX[0]  wp = VX[1]  wn = VX[3]
+    do write_all
+    view VX from ff for 8
+    VX[3] = 0
+    when wok == 0 { VX[6] = VX[6] | 16 }
+  }
+}
+act file_put {  ; the fn bytes at fpb to file ff: through its buffer, or straight out
+  shares ff fn fpb wfd wn wok wp
+  view VX from ff for 8
+  when VX[1] == 0 {
+    wfd = VX[0]  wp = fpb  wn = fn
+    do write_all
+    when wok == 0 { view VX from ff for 8  VX[6] = VX[6] | 16 }
+  } else {
+    when VX[3] + fn > VX[2] { do file_flush  view VX from ff for 8 }
+    when fn > VX[2] {
+      wfd = VX[0]  wp = fpb  wn = fn
+      do write_all
+    } else {
+      view VA from fpb for fn
+      view VB from VX[1] + VX[3] for fn
+      walk j from 0 to fn { VB[j] = VA[j] }
+      VX[3] += fn
+    }
+  }
+}
+act c_fflush {
+  shares cret cstdout ff wfd wn wok wp
+  ff = CA[0]
+  when ff == 0 { ff = cstdout }
+  do file_flush
+  cret = 0
+}
+act c_exit {  ; stdout written out, then the end
+  shares cstdout ff wfd wn wok wp
+  st = CA[0]
+  ff = cstdout
+  do file_flush
+  sys z 231, st & 255
+}
+
+; ---- formatting (the printf family) ----
+act pb_put {  ; byte pc0 onto PB
+  shares npb pc0
+  when npb >= #PB {
+    make VC #PB
+    walk j from 0 to #PB { VC[j] = PB[j] }
+    make PB 2 * #VC
+    walk j from 0 to #VC { PB[j] = VC[j] }
+  }
+  PB[npb] = pc0
+  npb += 1
+}
+act pad {  ; pn bytes pc0
+  shares npb pc0 pn
+  walk j from 0 to pn { do pb_put }
+}
+act fmt_run {  ; the format at fp, its arguments from CA[fa] on, onto PB (npb bytes)
+  shares fa fp npb pc0 pn sl sp
+  local q ai c minus zero plus space alt width prec lng conv v neg nd b0 up s0 n0 str
+  npb = 0
+  sp = fp
+  do str_len
+  view VA from fp for sl + 1
+  ai = fa
+  q = 0
+  walk {
+    c = VA[q]
+    close when c == 0
+    when c != 37 { pc0 = c  do pb_put  q += 1  next }
+    q += 1
+    ; flags
+    minus = 0  zero = 0  plus = 0  space = 0  alt = 0
+    walk {
+      c = VA[q]
+      when c == 45 { minus = 1 } else when c == 48 { zero = 1 } else when c == 43 { plus = 1 }
+      else when c == 32 { space = 1 } else when c == 35 { alt = 1 } else { close }
+      q += 1
+    }
+    ; width, precision (* takes an argument)
+    width = 0
+    when VA[q] == 42 {
+      width = CA[ai]  ai += 1  q += 1
+      when width >= 0x80000000 and width < 0x100000000 { width = width | 0xffffffff00000000 }
+      when width >= 0x8000000000000000 { minus = 1  width = 0 - width }
+    }
+    walk { close when VA[q] < 48 or VA[q] > 57  width = width * 10 + VA[q] - 48  q += 1 }
+    prec = 0xffffffffffffffff
+    when VA[q] == 46 {
+      q += 1
+      prec = 0
+      when VA[q] == 42 { prec = CA[ai] & 0xffffffff  ai += 1  q += 1 }
+      walk { close when VA[q] < 48 or VA[q] > 57  prec = prec * 10 + VA[q] - 48  q += 1 }
+    }
+    ; length: hh 1, h 2, none 4, l ll z j t 8
+    lng = 4
+    walk {
+      c = VA[q]
+      when c == 104 { when lng == 2 { lng = 1 } else { lng = 2 } }
+      else when c == 108 or c == 122 or c == 106 or c == 116 { lng = 8 }
+      else { close }
+      q += 1
+    }
+    conv = VA[q]
+    q += 1
+    when conv == 37 { pc0 = 37  do pb_put  next }
+    when conv == 99 {
+      when minus == 0 and width > 1 { pc0 = 32  pn = width - 1  do pad }
+      pc0 = CA[ai] & 255  ai += 1  do pb_put
+      when minus == 1 and width > 1 { pc0 = 32  pn = width - 1  do pad }
+      next
+    }
+    when conv == 115 {
+      str = CA[ai]
+      ai += 1
+      when str == 0 {
+        ; as glibc writes it
+        text VC "(null)"
+        make NB 64
+        walk j from 0 to 6 { NB[j] = VC[j] }
+        str = @NB
+      }
+      sp = str
+      do str_len
+      n0 = sl
+      when prec < n0 { n0 = prec }
+      view VB from str for n0
+      when minus == 0 and width > n0 { pc0 = 32  pn = width - n0  do pad }
+      walk j from 0 to n0 { pc0 = VB[j]  do pb_put }
+      when minus == 1 and width > n0 { pc0 = 32  pn = width - n0  do pad }
+      next
+    }
+    when conv == 100 or conv == 105 or conv == 117 or conv == 120 or conv == 88 or conv == 111 or conv == 112 {
+      v = CA[ai]
+      ai += 1
+      when conv == 112 { lng = 8 }
+      ; the argument at its length: signed (d, i) or unsigned
+      neg = 0
+      when lng < 8 {
+        when conv == 100 or conv == 105 {
+          v = v & ((1 << (8 * lng)) - 1)
+          when (v >> (8 * lng - 1)) == 1 { v = (1 << (8 * lng)) - v  neg = 1 }
+        } else { v = v & ((1 << (8 * lng)) - 1) }
+      } else when (conv == 100 or conv == 105) and v >= 0x8000000000000000 { v = 0 - v  neg = 1 }
+      b0 = 10
+      when conv == 120 or conv == 88 or conv == 112 { b0 = 16 }
+      when conv == 111 { b0 = 8 }
+      up = 0
+      when conv == 88 { up = 1 }
+      nd = 0
+      when not (v == 0 and prec == 0) {
+        walk {
+          d = v % b0
+          when d < 10 { NB[nd] = 48 + d } else when up == 1 { NB[nd] = 55 + d } else { NB[nd] = 87 + d }
+          nd += 1
+          v = v / b0
+          close when v == 0
+        }
+      }
+      ; the sign or prefix, the precision's zeros, the width
+      s0 = 0
+      when neg == 1 or plus == 1 or space == 1 { s0 = 1 }
+      when conv == 112 or (alt == 1 and b0 == 16) { s0 = 2 }
+      n0 = nd
+      when prec != 0xffffffffffffffff and prec > nd { n0 = prec }
+      when zero == 1 and minus == 0 and prec == 0xffffffffffffffff and width > n0 + s0 { n0 = width - s0 }
+      when minus == 0 and width > n0 + s0 { pc0 = 32  pn = width - n0 - s0  do pad }
+      when neg == 1 { pc0 = 45  do pb_put } else when plus == 1 { pc0 = 43  do pb_put } else when space == 1 { pc0 = 32  do pb_put }
+      when s0 == 2 { pc0 = 48  do pb_put  pc0 = 120  when up == 1 { pc0 = 88 }  do pb_put }
+      pc0 = 48  pn = n0 - nd  do pad
+      walk j from 0 to nd { pc0 = NB[nd - 1 - j]  do pb_put }
+      when minus == 1 and width > n0 + s0 { pc0 = 32  pn = width - n0 - s0  do pad }
+      next
+    }
+    ; anything else (f, e, g among them): not yet, said and stopped
+    view VC from fp + q - 1 for 1
+    say "cb's C library: a format it does not give yet: %", raw VC 1, "\n"
+    end 1
+  }
+}
+act c_printf {
+  shares cret cstdout fa ff fn fp fpb npb pc0 pn sl sp wfd wn wok wp
+  fp = CA[0]  fa = 1  do fmt_run
+  ff = cstdout  fpb = @PB  fn = npb  do file_put
+  cret = npb
+}
+act c_fprintf {
+  shares cret fa ff fn fp fpb npb pc0 pn sl sp wfd wn wok wp
+  fp = CA[1]  fa = 2  do fmt_run
+  ff = CA[0]  fpb = @PB  fn = npb  do file_put
+  cret = npb
+}
+act c_sprintf {
+  shares cret fa fp npb pc0 pn sl sp
+  fp = CA[1]  fa = 2  do fmt_run
+  view VB from CA[0] for npb + 1
+  walk j from 0 to npb { VB[j] = PB[j] }
+  VB[npb] = 0
+  cret = npb
+}
+act c_snprintf {  ; at most n - 1 bytes and a 0; its value: what the whole would have been
+  shares cret fa fp npb pc0 pn sl sp
+  n = CA[1]
+  fp = CA[2]  fa = 3  do fmt_run
+  when n > 0 {
+    k = npb
+    when k > n - 1 { k = n - 1 }
+    view VB from CA[0] for k + 1
+    walk j from 0 to k { VB[j] = PB[j] }
+    VB[k] = 0
+  }
+  cret = npb
+}
+act c_putchar {
+  shares cret cstdout ff fn fpb wfd wn wok wp
+  PB[0] = CA[0] & 255
+  ff = cstdout  fpb = @PB  fn = 1  do file_put
+  cret = CA[0] & 255
+}
+
+; ---- reading (sscanf) ----
+act is_space {  ; ys: c0 is white space
+  shares c0 ys
+  ys = 0
+  when c0 == 32 or (c0 >= 9 and c0 <= 13) { ys = 1 }
+}
+act c_sscanf {  ; what the format at CA[1] reads from the string at CA[0]: d i u x X s c, widths, hh h l ll z
+  shares c0 cret sl sp ys
+  local q i ai c n got lng width conv v neg dgt anyd b0 dst
+  sp = CA[0]  do str_len
+  view VB from CA[0] for sl + 1
+  sp = CA[1]  do str_len
+  view VA from CA[1] for sl + 1
+  q = 0
+  i = 0
+  ai = 2
+  n = 0
+  got = 0
+  walk {
+    c = VA[q]
+    close when c == 0
+    c0 = c  do is_space
+    when ys == 1 {
+      walk { c0 = VB[i]  do is_space  close when ys == 0  i += 1 }
+      q += 1
+      next
+    }
+    when c != 37 {
+      close when VB[i] != c
+      i += 1
+      q += 1
+      next
+    }
+    q += 1
+    width = 0
+    walk { close when VA[q] < 48 or VA[q] > 57  width = width * 10 + VA[q] - 48  q += 1 }
+    lng = 4
+    walk {
+      c = VA[q]
+      when c == 104 { when lng == 2 { lng = 1 } else { lng = 2 } }
+      else when c == 108 or c == 122 or c == 106 { lng = 8 }
+      else { close }
+      q += 1
+    }
+    conv = VA[q]
+    q += 1
+    when width == 0 { width = 1 << 40 }
+    when conv == 99 {
+      when VB[i] == 0 { close }
+      when width == 1 << 40 { width = 1 }
+      view VC from CA[ai] for width
+      walk j from 0 to width { close when VB[i] == 0  VC[j] = VB[i]  i += 1 }
+      ai += 1
+      n += 1
+      next
+    }
+    ; s and the numbers skip white space first
+    walk { c0 = VB[i]  do is_space  close when ys == 0  i += 1 }
+    when VB[i] == 0 { close }
+    got = 1
+    when conv == 115 {
+      dst = CA[ai]
+      k = 0
+      walk {
+        c0 = VB[i]
+        close when c0 == 0 or k >= width
+        do is_space
+        close when ys == 1
+        view VC from dst + k for 1
+        VC[0] = c0
+        k += 1
+        i += 1
+      }
+      view VC from dst + k for 1
+      VC[0] = 0
+      ai += 1
+      n += 1
+      next
+    }
+    b0 = 10
+    when conv == 120 or conv == 88 { b0 = 16 }
+    neg = 0
+    k = 0
+    when (VB[i] == 45 or VB[i] == 43) and width > 0 {
+      when VB[i] == 45 { neg = 1 }
+      i += 1
+      k += 1
+    }
+    when b0 == 16 and width - k >= 2 and VB[i] == 48 and (VB[i + 1] == 120 or VB[i + 1] == 88) { i += 2  k += 2 }
+    v = 0
+    anyd = 0
+    walk {
+      close when k >= width
+      c = VB[i]
+      dgt = 99
+      when c >= 48 and c <= 57 { dgt = c - 48 }
+      when b0 == 16 and c >= 97 and c <= 102 { dgt = c - 87 }
+      when b0 == 16 and c >= 65 and c <= 70 { dgt = c - 55 }
+      close when dgt >= b0
+      v = v * b0 + dgt
+      anyd = 1
+      i += 1
+      k += 1
+    }
+    when anyd == 0 { close }
+    when neg == 1 { v = 0 - v }
+    dst = CA[ai]
+    when lng == 1 { view VC from dst for 1  VC[0] = v & 255 }
+    else when lng == 2 { view VC from dst for 2  VC[0] = v & 255  VC[1] = (v >> 8) & 255 }
+    else when lng == 4 { view VC from dst for 4  walk j from 0 to 4 { VC[j] = (v >> (8 * j)) & 255 } }
+    else { view VW from dst for 1  VW[0] = v }
+    ai += 1
+    n += 1
+  }
+  ; nothing read and the input over: EOF
+  when n == 0 and got == 0 and VB[i] == 0 { n = 0xffffffffffffffff }
+  cret = n
+}

@@ -29,12 +29,16 @@ whole FDL u32
 whole INC u8        ; where <...> headers are, and a 0 byte
 whole PW u8
 whole TF u8
+whole IDT u8        ; directories searched for "x.h" not beside the file naming it: each its path and a /
+whole IDO u32
+whole IDL u32
+whole PTF u32       ; where each file's tokens begin in PT (several files make one program)
 whole ARGB u32      ; a macro's arguments: per argument, from and to in ARGT
 whole ARGE u32
 whole ARGT u32
 
 act pre_start {
-  shares nmac npl npt knsrc ntk
+  shares nfiles nidir nidt nmac npl npt knsrc ntk
   make SRCT 1 << 24
   make TKK 1 << 21
   make TKO 1 << 21
@@ -58,6 +62,13 @@ act pre_start {
   make ARGB 64
   make ARGE 64
   make ARGT 65536
+  make IDT 65536
+  make IDO 64
+  make IDL 64
+  make PTF 256
+  nidir = 0
+  nidt = 0
+  nfiles = 0
   knsrc = 0
   ntk = 0
   npt = 0
@@ -209,6 +220,37 @@ act load_file {  ; PW's text appended to the pool, lexed; lt0, lt1: its tokens
   lt1 = ntk
 }
 
+act pre_dir {  ; PW (a path and a 0 byte): a directory searched for "x.h"
+  shares nidir nidt
+  IDO[nidir] = nidt
+  walk j from 0 to #PW - 1 { IDT[nidt + j] = PW[j] }
+  nidt += #PW - 1
+  IDT[nidt] = 47
+  nidt += 1
+  IDL[nidir] = nidt - IDO[nidir]
+  nidir += 1
+}
+
+act pre_next {  ; a new file of the program: it begins with no macros, and its tokens begin here
+  shares nfiles nmac npl npt
+  PTF[nfiles] = npt
+  nfiles += 1
+  nmac = 0
+  npl = 0
+  make MH 4096
+  make MI 4096
+}
+
+act exists {  ; fex: the file PW names is there and can be read
+  shares fex
+  sys fd 2, @PW, 0
+  fex = 0
+  when fd < 0x8000000000000000 {
+    fex = 1
+    sys z 3, fd
+  }
+}
+
 act push_file {  ; PW: a frame reading that file; its directory remembered (in the pool)
   shares lp0 lp1 lt0 lt1 knfr knsrc ntk
   do load_file
@@ -258,7 +300,7 @@ act skip_cond {  ; from token ta (in a frame ending at fe), past the #else or #e
 }
 
 act pre_file {  ; PW: its tokens, preprocessed, appended to PT
-  shares fe kle lp0 lp1 lt0 lt1 kma mf ms knfr nmac npl npt knsrc ntk ta tb teq th
+  shares fe fex kle kma knfr knsrc lp0 lp1 lt0 lt1 mf ms nidir nmac npl npt ntk ta tb teq th
   knfr = 0
   do push_file
   walk {
@@ -278,11 +320,29 @@ act pre_file {  ; PW: its tokens, preprocessed, appended to PT
         when teq == 1 {
           ta = t + 2
           when TKK[ta] == 3 {
-            ; "x.h": next to the file that names it
+            ; "x.h": next to the file that names it, or in a directory searched
             make PW FDL[f] + TKL[ta] - 1
             walk j from 0 to FDL[f] { PW[j] = SRCT[FDO[f] + j] }
             walk j from 1 to TKL[ta] - 1 { PW[FDL[f] + j - 1] = SRCT[TKO[ta] + j] }
             PW[#PW - 1] = 0
+            do exists
+            di = 0
+            walk {
+              close when fex == 1
+              when di >= nidir {
+                say "cb: cannot find the file "
+                make TF TKL[ta]
+                walk j from 0 to TKL[ta] { TF[j] = SRCT[TKO[ta] + j] }
+                say raw TF #TF, "\n"
+                end 1
+              }
+              make PW IDL[di] + TKL[ta] - 1
+              walk j from 0 to IDL[di] { PW[j] = IDT[IDO[di] + j] }
+              walk j from 1 to TKL[ta] - 1 { PW[IDL[di] + j - 1] = SRCT[TKO[ta] + j] }
+              PW[#PW - 1] = 0
+              do exists
+              di += 1
+            }
           } else {
             ; <x/y.h>: among cb's own
             n0 = 0
