@@ -5,3 +5,4 @@ hello From a raw write
 mapped: 77, on a page: 1
 the same process, from an act: 1
 a view moved in a walk: 1
+code at an address, every register zeroed in it: 1

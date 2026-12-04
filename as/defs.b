@@ -431,6 +431,12 @@ act line {  ; one line of code
         do b1
       }
       when oid == 47 { bv = 0x0f  do b1  bv = 0x05  do b1 }                      ; SYS
+      when oid == 67 {                                    ; CALLR: the code whose address is in the register
+        ti = 1  do areg  d = rv
+        rw = 0 rr = 0 rx = 0 rb = d  do rex
+        bv = 0xff  do b1
+        bv = 0xd0 | (d & 7)  do b1
+      }
     }
   }
 }
@@ -448,7 +454,7 @@ act data_line {  ; TEXT and SPACE: the data's bytes, each 8-aligned
 }
 
 ; ---- the instructions' names ----
-text MN "SET COPY ADD SUB AND OR XOR CMP MUL ADDI ORI ANDI SUBI XORI CMPI SHL SHR SAR SHLI SHRI SARI DIVREM LOAD1 LOAD2 LOAD4 LOAD8 STORE1 STORE2 STORE4 STORE8 WALK JMP JB JAE JE JNE JBE JA JL JGE JLE JG CALL RET PUSH POP SYS TEXT SPACE ADDM1 ADDM2 ADDM4 ADDM8 SUBM1 SUBM2 SUBM4 SUBM8 ADDMI1 ADDMI2 ADDMI4 ADDMI8 SUBMI1 SUBMI2 SUBMI4 SUBMI8 RORI "
+text MN "SET COPY ADD SUB AND OR XOR CMP MUL ADDI ORI ANDI SUBI XORI CMPI SHL SHR SAR SHLI SHRI SARI DIVREM LOAD1 LOAD2 LOAD4 LOAD8 STORE1 STORE2 STORE4 STORE8 WALK JMP JB JAE JE JNE JBE JA JL JGE JLE JG CALL RET PUSH POP SYS TEXT SPACE ADDM1 ADDM2 ADDM4 ADDM8 SUBM1 SUBM2 SUBM4 SUBM8 ADDMI1 ADDMI2 ADDMI4 ADDMI8 SUBMI1 SUBMI2 SUBMI4 SUBMI8 RORI CALLR "
 make OH 80
 make OI 80
 nops = 0

@@ -155,6 +155,7 @@ act stmt {
   else when k == 46 { do s_pause }
   else when k == 47 { do s_dir }
   else when k == 48 { do s_sys }
+  else when k == 49 { do s_call }
   else when k == 42 {
     ex_e = N2[s]  do ex
     text Z "COPY r7 r0"  do e_line  text Z "SET r0 231"  do e_line  text Z "SYS"  do e_line
@@ -494,6 +495,18 @@ act s_dir {  ; a directory there (one that is there already stays)
   text Z "CMPI r0 0"  do e_line  text Z "JL"  el = lab  do e_jmp
   el = done  do e_def
   do restore
+}
+
+act s_call {  ; the code at address E, done as an act: it may use every register, so every position is where it rests
+  ; first and is read again after, and the act doing this keeps every register for whoever did it
+  shares cen ces er es ex_e regmask sn0
+  local s i
+  s = sn0
+  ex_e = N2[s]  do ex
+  walk i from ces to ces + cen { do e_beg  text Z "STORE8"  do e_z  es = ENS[i]  do e_rest  er = ENR[i]  do e_r  do e_end }
+  text Z "CALLR r0"  do e_line
+  walk i from ces to ces + cen { do e_beg  text Z "LOAD8"  do e_z  er = ENR[i]  do e_r  es = ENS[i]  do e_rest  do e_end }
+  walk j from 0 to 10 { regmask = regmask | (1 << VREG[j]) }
 }
 
 act s_sys {  ; X: what Linux's call N gives back, its arguments A, B, ... (up to 6)

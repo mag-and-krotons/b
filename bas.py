@@ -20,7 +20,7 @@ r8..r15. Every value is 64 bits.
     ADDMI1 .. ADDMI8 SUBMI.. base index scale disp n          [mem] += n, -128 <= n < 128
     WALK rp rlimit L      the walk's step: rp += 1, and back to L while rp < rlimit   (a walk only adds)
     JMP L   JB JAE JE JNE JBE JA L (unsigned)   JL JGE JLE JG L (signed)
-    CALL L   RET   PUSH r   POP r   SYS
+    CALL L   CALLR r   RET   PUSH r   POP r   SYS          (CALLR: the code whose address is in r)
     L:                    a label in the code
     TEXT name "bytes"     a data label holding these bytes (\\n \\t \\\\ \\" \\xHH)
     SPACE name n          a data label holding n zero bytes, 8-aligned
@@ -225,6 +225,8 @@ class Asm:
             self.jump(bytes([0x0F, JCC[op]]), a[0], ln)
         elif op == "CALL":
             self.jump(b"\xe8", a[0], ln)
+        elif op == "CALLR":                    # call the code whose address is in the register
+            r = self.reg(a[0]); c += rex(0, 0, 0, r) + bytes([0xFF, 0xD0 | (r & 7)])
         elif op == "RET":
             c += b"\xc3"
         elif op == "PUSH":

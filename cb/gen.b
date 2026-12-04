@@ -418,7 +418,7 @@ act g_binary {  ; binary node ge
 
 act g_call {  ; call node ge: its arguments into CA, the function done, its value in r0
   shares cfrom cto en gd gf gg ge nasm nlab nty rt tb ty ys
-  local e c n ft np p0 i t fi
+  local e c n ft np p0 i t fi tot sz off
   e = ge
   c = E1[e]
   when EK[c] != 3 or E1[c] != 3 { text ETX "a call through a pointer"  do fail_here }
@@ -427,18 +427,33 @@ act g_call {  ; call node ge: its arguments into CA, the function done, its valu
   np = TYP[ft]
   n = E3[e]
   when TYK[TYB[ft]] == 14 { text ETX "a function returning a struct"  do fail_here }
+  ; each argument a slot of 8 bytes in CA; a struct, its bytes, in as many slots as they need
+  tot = 0
   walk j from 0 to n {
     i = LS[E2[e] + j]
     ty = ET[i]  do decay  t = ty
-    when TYK[t] == 14 { text ETX "a struct passed by value"  do fail_here }
     ge = i  do g_expr
-    when j < np { cfrom = t  cto = PAR[TYN[ft] + j]  do conv }
+    when j < np and TYK[t] != 14 { cfrom = t  cto = PAR[TYN[ft] + j]  do conv }
     text ETX "PUSH r0"  do a_line
+    sz = 8
+    when TYK[t] == 14 { sz = (TYS[t] + 7) / 8 * 8 }
+    tot += sz
   }
   text ETX "LOAD8 r11 - - 1 V_B_CA"  do a_line
+  off = tot
   walk j from 0 to n {
+    i = LS[E2[e] + n - 1 - j]
+    ty = ET[i]  do decay  t = ty
     text ETX "POP r0"  do a_line
-    text ETX "STORE8 r11 - 1 "  do a_t  en = 8 * (n - 1 - j)  do a_n  text ETX " r0"  do a_line
+    when TYK[t] == 14 {
+      off -= (TYS[t] + 7) / 8 * 8
+      text ETX "COPY r1 r11"  do a_line
+      text ETX "ADDI r1 "  en = off  do a_ins_n
+      ty = t  do store
+    } else {
+      off -= 8
+      text ETX "STORE8 r11 - 1 "  do a_t  en = off  do a_n  text ETX " r0"  do a_line
+    }
   }
   text ETX "SET r0 "  en = n  do a_ins_n
   text ETX "STORE8 - - 1 V_cnarg r0"  do a_line
@@ -613,7 +628,7 @@ act zero_at {  ; the gzn bytes at the address on the stack's top, zero
 }
 act init_at {  ; initializer gi of type gity, at the stack top's address plus gio (already zero)
   shares cfrom cto en gd gf gg ge gi gio gity nasm nlab nty rt tb ty ys
-  local i t o el
+  local i t o el l0 l1
   i = gi
   t = gity
   o = gio
@@ -632,7 +647,25 @@ act init_at {  ; initializer gi of type gity, at the stack top's address plus gi
       gi = LS[E1[i]]  gity = t  gio = o  do init_at
     }
   } else when EK[i] == 2 and TYK[t] == 13 {
-    text ETX "a char array from a string"  do fail_here
+    ; the string's bytes, to its 0 or the array's end (what follows is already zero)
+    do new_label  l0 = en
+    do new_label  l1 = en
+    ge = i  do g_expr
+    text ETX "LOAD8 r1 r4 - 1 0"  do a_line
+    text ETX "ADDI r1 "  en = o  do a_ins_n
+    text ETX "SET r2 "  en = TYS[t]  do a_ins_n
+    en = l0  do a_def
+    text ETX "CMPI r2 0"  do a_line
+    text ETX "JE "  en = l1  do a_jump
+    text ETX "LOAD1 r3 r0 - 1 0"  do a_line
+    text ETX "STORE1 r1 - 1 0 r3"  do a_line
+    text ETX "CMPI r3 0"  do a_line
+    text ETX "JE "  en = l1  do a_jump
+    text ETX "ADDI r0 1"  do a_line
+    text ETX "ADDI r1 1"  do a_line
+    text ETX "SUBI r2 1"  do a_line
+    text ETX "JMP "  en = l0  do a_jump
+    en = l1  do a_def
   } else {
     ge = i  do g_expr
     ty = ET[i]  do decay
@@ -710,7 +743,7 @@ act g_stmt {  ; statement gs
       text ETX "COPY r0 r5"  do a_line
       text ETX "SUBI r0 "  en = E1[s]  do a_ins_n
       text ETX "PUSH r0"  do a_line
-      when EK[E2[s]] == 41 { gzn = TYS[ET[s]]  do zero_at }
+      when EK[E2[s]] == 41 or TYK[ET[s]] == 13 { gzn = TYS[ET[s]]  do zero_at }
       gi = E2[s]  gity = ET[s]  gio = 0  do init_at
       text ETX "POP r0"  do a_line
     }
@@ -789,7 +822,7 @@ act dconst {  ; dres: the double nearest the decimal constant of node gd (D * 10
 ; ---- the program ----
 act g_function {  ; function gfn: an act's shape, its arguments copied into its frame
   shares cfrom cto en gd gf gfn gg ge gi gio gity gs gzn nasm nlab nloop nty rt tb ty ys
-  local f fr
+  local f fr off
   f = gfn
   gf = f  do a_fname
   ASM[nasm] = 58
@@ -800,12 +833,20 @@ act g_function {  ; function gfn: an act's shape, its arguments copied into its 
   text ETX "COPY r5 r4"  do a_line
   text ETX "SUBI r4 "  en = fr  do a_ins_n
   text ETX "LOAD8 r11 - - 1 V_B_CA"  do a_line
+  off = 0
   walk j from 0 to FNPC[f] {
-    text ETX "LOAD8 r0 r11 - 1 "  do a_t  en = 8 * j  do a_n  do a_nl
+    ty = FPT[FNP[f] + j]
+    when TYK[ty] == 14 {
+      text ETX "COPY r0 r11"  do a_line
+      text ETX "ADDI r0 "  en = off  do a_ins_n
+      off += (TYS[ty] + 7) / 8 * 8
+    } else {
+      text ETX "LOAD8 r0 r11 - 1 "  do a_t  en = off  do a_n  do a_nl
+      off += 8
+    }
     text ETX "COPY r1 r5"  do a_line
     text ETX "SUBI r1 "  en = FPO[FNP[f] + j]  do a_ins_n
     ty = FPT[FNP[f] + j]
-    when TYK[ty] == 14 { text ETX "a struct parameter"  do fail_here }
     do store
   }
   gs = FNB[f]  do g_stmt

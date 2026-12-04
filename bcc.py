@@ -37,6 +37,8 @@ A program is a sequence of acts on positions in wholes. Nothing else is defined.
     view W from E for N           W: the N values at address E (a whole is where it begins and how many)
     @W                            the address where W begins
     sys X N, A, B, ...            X: what Linux's call number N gives back, with arguments A, B, ... (up to 6)
+    call E                        the code at address E, done as an act is done (code another language made, shaped
+                                  as an act: it may use every register, so every position is where it rests first)
     random W N                    N bytes of the system's randomness
     merge D A B                   D: every value of A and of B (each ascending), ascending, each once
     meet X reach IP PORT          X: a byte stream to IPv4 IP (as one number) and PORT, or 2^64 - 1 if not there now
@@ -57,7 +59,7 @@ import bas
 KEYWORDS = {"whole", "act", "walk", "from", "to", "by", "when", "else", "close", "next", "take", "make", "give",
             "say", "do", "end", "swap", "hex", "arg", "and", "or", "not", "args", "path", "secret", "list", "name",
             "random", "merge", "meet", "reach", "listen", "for", "pass", "hear", "part", "text", "raw", "local", "runnable", "shares", "drop",
-            "run", "start", "wait", "pause", "dir", "view", "sys"}
+            "run", "start", "wait", "pause", "dir", "view", "sys", "call"}
 WIDTH = {"u8": 1, "u16": 2, "u32": 4, "u64": 8}
 LOG2 = {1: 0, 2: 1, 4: 2, 8: 3}
 VREGS = [3, 12, 13, 14, 15, 8, 9, 10, 6, 7]          # registers that hold positions; r0 r1 r2 r11 are the act's own,
@@ -278,6 +280,8 @@ class Parser:
                 return ("wait", x, self.expr(), line)
             if k == "pause":
                 return ("pause", self.expr(), line)
+            if k == "call":
+                return ("call", self.expr(), line)
             if k == "view":
                 w = self.whole(); self.take("kw", "from"); a = self.expr(); self.take("kw", "for"); n = self.expr()
                 return ("seq", [("set", ("var", "@" + w), "=", a, line), ("set", ("var", "#" + w), "=", n, line)])
@@ -515,6 +519,8 @@ class Gen:
                     wr.add(s[1]); u[s[1]] = u.get(s[1], 0) + w; uses_e(s[2], u, w)
                 if k == "pause":
                     uses_e(s[1], u, w)
+                if k == "call":
+                    uses_e(s[1], u, w); wr.add("*")       # what it runs may write anything
                 if k == "sys":
                     wr.add(s[1]); u[s[1]] = u.get(s[1], 0) + w
                     for e in s[2]:
@@ -946,6 +952,14 @@ class Gen:
         for name, r in self.env.items():           # an act reads and writes positions where they rest
             self.emit("STORE8", self.rest(name)[0], "-", 1, self.rest(name)[1], f"r{r}")
         self.emit("CALL", "A_" + s[1])
+        for name, r in self.env.items():
+            self.emit("LOAD8", f"r{r}", self.rest(name)[0], "-", 1, self.rest(name)[1])
+
+    def s_call(self, s):                   # the code at address E, done as an act: every position where it rests first
+        self.ex(s[1])
+        for name, r in self.env.items():
+            self.emit("STORE8", self.rest(name)[0], "-", 1, self.rest(name)[1], f"r{r}")
+        self.emit("CALLR", "r0")
         for name, r in self.env.items():
             self.emit("LOAD8", f"r{r}", self.rest(name)[0], "-", 1, self.rest(name)[1])
 
