@@ -128,7 +128,7 @@ act narrow {  ; r0 as type ty holds it: sign- or zero-extended from its size
     en = sh  do a_ins_n
   }
 }
-act load {  ; r0: the value of type ty at the address in r0 (an array, struct or function: the address itself)
+act ld_ty {  ; r0: the value of type ty at the address in r0 (an array, struct or function: the address itself)
   shares en nasm ty ys
   k = TYK[ty]
   when k >= 2 and k <= 12 {
@@ -140,7 +140,7 @@ act load {  ; r0: the value of type ty at the address in r0 (an array, struct or
     when ys == 1 and s < 8 { do narrow }
   }
 }
-act store {  ; the value in r0 (of type ty) to the address in r1; a struct: copied from the address in r0
+act st_ty {  ; the value in r0 (of type ty) to the address in r1; a struct: copied from the address in r0
   shares en nasm nlab ty
   local l0 l1
   k = TYK[ty]
@@ -449,7 +449,7 @@ act g_call {  ; call node ge: its arguments into CA, the function done, its valu
       off -= (TYS[t] + 7) / 8 * 8
       text ETX "COPY r1 r11"  do a_line
       text ETX "ADDI r1 "  en = off  do a_ins_n
-      ty = t  do store
+      ty = t  do st_ty
     } else {
       off -= 8
       text ETX "STORE8 r11 - 1 "  do a_t  en = off  do a_n  text ETX " r0"  do a_line
@@ -476,7 +476,7 @@ act g_expr {  ; r0: the value of expression ge
     do str_label
   } else when k == 3 or k == 5 or k == 6 or k == 7 or k == 16 {
     do g_addr
-    ty = ET[e]  do load
+    ty = ET[e]  do ld_ty
   } else when k == 15 {
     ge = E1[e]  do g_addr
   } else when k == 4 {
@@ -538,19 +538,19 @@ act g_expr {  ; r0: the value of expression ge
     when TYK[t] == 12 { d = TYS[TYB[t]] }
     ge = E1[e]  do g_addr
     text ETX "PUSH r0"  do a_line
-    ty = t  do load
+    ty = t  do ld_ty
     when k == 18 { text ETX "PUSH r0"  do a_line }
     when E2[e] == 1 { text ETX "ADDI r0 " } else { text ETX "SUBI r0 " }
     en = d  do a_ins_n
     ty = t  do narrow
     when k == 18 {
       text ETX "LOAD8 r1 r4 - 1 8"  do a_line
-      ty = t  do store
+      ty = t  do st_ty
       text ETX "POP r0"  do a_line
       text ETX "POP r1"  do a_line
     } else {
       text ETX "POP r1"  do a_line
-      ty = t  do store
+      ty = t  do st_ty
     }
   } else {
     text ETX "an expression of this kind"  do fail_here
@@ -570,18 +570,18 @@ act g_assign {  ; assignment node ge: = or op=
     ge = E1[e]  do g_addr
     text ETX "COPY r1 r0"  do a_line
     text ETX "POP r0"  do a_line
-    ty = lt  do store
+    ty = lt  do st_ty
   } else when o == 0 {
     ge = E1[e]  do g_addr
     text ETX "PUSH r0"  do a_line
     ge = E2[e]  do g_expr
     cfrom = rt0  cto = lt  do conv
     text ETX "POP r1"  do a_line
-    ty = lt  do store
+    ty = lt  do st_ty
   } else {
     ge = E1[e]  do g_addr
     text ETX "PUSH r0"  do a_line
-    ty = lt  do load
+    ty = lt  do ld_ty
     when TYK[lt] == 12 {
       ; p += n, p -= n: in what p points to
       text ETX "PUSH r0"  do a_line
@@ -604,7 +604,7 @@ act g_assign {  ; assignment node ge: = or op=
       cfrom = ct  cto = lt  do conv
     }
     text ETX "POP r1"  do a_line
-    ty = lt  do store
+    ty = lt  do st_ty
   }
 }
 
@@ -672,18 +672,18 @@ act init_at {  ; initializer gi of type gity, at the stack top's address plus gi
     cfrom = ty  cto = t  do conv
     text ETX "LOAD8 r1 r4 - 1 0"  do a_line
     text ETX "ADDI r1 "  en = o  do a_ins_n
-    ty = t  do store
+    ty = t  do st_ty
   }
 }
 
 ; ---- statements ----
 act g_stmt {  ; statement gs
-  shares cfrom cto en gd gf gfn gg ge gi gio gity gs gzn nasm nlab nloop nty rt tb ty ys
+  shares cfrom cto en gd gf gfn gg ge gi gio gity gstm gzn nasm nlab nloop nty rt tb ty ys
   local s k l0 l1 l2
-  s = gs
+  s = gstm
   k = EK[s]
   when k == 30 {
-    walk j from 0 to E2[s] { gs = LS[E1[s] + j]  do g_stmt }
+    walk j from 0 to E2[s] { gstm = LS[E1[s] + j]  do g_stmt }
   } else when k == 31 {
     ge = E1[s]  do g_expr
   } else when k == 32 {
@@ -692,10 +692,10 @@ act g_stmt {  ; statement gs
     ge = E1[s]  do g_test
     text ETX "CMPI r0 0"  do a_line
     text ETX "JE "  en = l0  do a_jump
-    gs = E2[s]  do g_stmt
+    gstm = E2[s]  do g_stmt
     text ETX "JMP "  en = l1  do a_jump
     en = l0  do a_def
-    when E3[s] != 0 { gs = E3[s]  do g_stmt }
+    when E3[s] != 0 { gstm = E3[s]  do g_stmt }
     en = l1  do a_def
   } else when k == 33 or k == 34 or k == 35 {
     do new_label  l0 = en
@@ -704,7 +704,7 @@ act g_stmt {  ; statement gs
     ; l0: the top, l1: continue, l2: break
     LBRK[nloop] = l2  LCON[nloop] = l1
     nloop += 1
-    when k == 34 and E1[s] != 0 { gs = E1[s]  do g_stmt }
+    when k == 34 and E1[s] != 0 { gstm = E1[s]  do g_stmt }
     en = l0  do a_def
     when k == 33 or (k == 34 and E2[s] != 0) {
       ge = E2[s]
@@ -713,7 +713,7 @@ act g_stmt {  ; statement gs
       text ETX "CMPI r0 0"  do a_line
       text ETX "JE "  en = l2  do a_jump
     }
-    when k == 33 { gs = E2[s] } else when k == 34 { gs = E4[s] } else { gs = E1[s] }
+    when k == 33 { gstm = E2[s] } else when k == 34 { gstm = E4[s] } else { gstm = E1[s] }
     do g_stmt
     en = l1  do a_def
     when k == 34 and E3[s] != 0 { ge = E3[s]  do g_expr }
@@ -754,13 +754,13 @@ act g_stmt {  ; statement gs
 act dconst {  ; dres: the double nearest the decimal constant of node gd (D * 10^E, D its digits): A / B with
   ; A = D (times 10^E if E >= 0), B = 10^-E (else 1); q = A * 2^s / B, its leading 1 at bit 62 or 63, what remains
   ; kept in the lowest; rounded once (cb/float.b)
-  shares ba bb bc bd bix bk bn bt bv dexp djm djn dres dsgn dsig gd nb1 nb2 nb3
+  shares ba bb bc bd bix bk bn bt bgv dexp djm djn dres dsgn dsig gd nb1 nb2 nb3
   local t o l q c ex esign efrac afterdot la lb sh rem
   t = PT[E1[gd]]
   o = TKO[t]
   l = TKL[t]
   do bg_start
-  bv = 0  do bg_set
+  bgv = 0  do bg_set
   efrac = 0
   afterdot = 0
   q = 0
@@ -790,7 +790,7 @@ act dconst {  ; dres: the double nearest the decimal constant of node gd (D * 10
     walk j from 0 to pu { bk = 10  do bg_mul }
     ; A in BG3, B in BG2
     do bg_save
-    bv = 1  do bg_set
+    bgv = 1  do bg_set
     walk j from 0 to pd { bk = 10  do bg_mul }
     do bg_bits  lb = bb
     do bg_copy
@@ -821,7 +821,7 @@ act dconst {  ; dres: the double nearest the decimal constant of node gd (D * 10
 
 ; ---- the program ----
 act g_function {  ; function gfn: an act's shape, its arguments copied into its frame
-  shares cfrom cto en gd gf gfn gg ge gi gio gity gs gzn nasm nlab nloop nty rt tb ty ys
+  shares cfrom cto en gd gf gfn gg ge gi gio gity gstm gzn nasm nlab nloop nty rt tb ty ys
   local f fr off
   f = gfn
   gf = f  do a_fname
@@ -847,9 +847,9 @@ act g_function {  ; function gfn: an act's shape, its arguments copied into its 
     text ETX "COPY r1 r5"  do a_line
     text ETX "SUBI r1 "  en = FPO[FNP[f] + j]  do a_ins_n
     ty = FPT[FNP[f] + j]
-    do store
+    do st_ty
   }
-  gs = FNB[f]  do g_stmt
+  gstm = FNB[f]  do g_stmt
   ; falling off the end: 0 (as main must)
   text ETX "SET r0 0"  do a_line
   text ETX "Cr"  do a_t  en = f  do a_n
@@ -863,7 +863,7 @@ act g_function {  ; function gfn: an act's shape, its arguments copied into its 
 }
 
 act gen_all {  ; the program: its start, its globals' initializers, every function, the globals, strings, Csdiv
-  shares cfrom cto en gd ge gf gfn gg gi gio gity gs gzn nasm nfn ngv nlab nloop nstr nty rt ta tb teq ty ys
+  shares cfrom cto en gd ge gf gfn gg gi gio gity gstm gzn nasm nfn ngv nlab nloop nstr nty rt ta tb teq ty ys
   local mf
   make ASM 1 << 26
   make STRS 1 << 16

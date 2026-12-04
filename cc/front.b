@@ -1,5 +1,6 @@
 ; front: the compiler's names, `use`, and tokens (bcc.py's expand and lex), in B.
 
+whole ARGP u8       ; the path of the program compiled
 whole SYMB u8       ; every name's bytes, one after another
 whole SYO u64       ; per name: where its bytes begin, how many
 whole SYL u64

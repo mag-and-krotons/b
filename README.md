@@ -22,6 +22,7 @@ Four layers, each built on the one before, with no C compiler, assembler, linker
     ./bmeet STORE known                             #   or meet everyone it knows, until a round changes nothing
     ./bmeet STORE wake                              #   or only make its counts and remainders' texts, for other readers
     ./bmeet STORE ask QUERY                         #   or say where the text in QUERY stands in what it holds
+    bin/b cb.b cb && ./cb cb FILE.c ... -o PROGRAM  # C built by B: C files into a program (cb, below)
     bin/b tests/self.b self && ./self               # B checked by itself: nothing but bin/b and this repository
     sh tests/run.sh STORE C_B                       # B against C's kernel and store (C's world, so in the shell)
 
@@ -476,6 +477,31 @@ act; a sentence held nowhere verbatim stands where its longest part does (17 of 
 departs from all of it. An answer takes 0.6 s, most of it placing every held position (337 KB, walks of 4 down to 1).
 The first place kept is the weakness: a walk of 4 each side that closes in many places stands only at the first, so
 the step ahead and back is what finds the right one.
+
+## C built by B (`cb`)
+
+`cb` builds C programs with nothing but B: the C files preprocessed, parsed and typed (`cb/pre.b`, `cb/parse.b`), written
+in the B assembly (`cb/gen.b`); the C library they are given, written in B on Linux alone (`cb/lib.b`, with exact IEEE
+doubles in `cb/float.b` and wide numbers in `cb/big.b`), compiled by B's own compiler; both assembled by B's assembler.
+No C compiler, assembler, linker or C library takes part. A C function is shaped as a B act; every value is held as C
+means it (signed sign-extended, unsigned zero-extended, narrowed after each operation); doubles are rounded to the
+nearest, ties to even, as the machine rounds them, and `%f` gives a double's exact value rounded half to even, as glibc
+does. For this, B stands directly on Linux: `sys` (a system call), `@W` (where a whole begins), `view` (a whole of any
+memory) and `call` (code at an address, done as an act).
+
+The C kernel (BeTeR-Kernel, `b/`), built by `cb` from its own source:
+- its SHA-256, SHA-512 and Ed25519 vector programs: every published value right, every output the same bytes as gcc's;
+- `basm`: on its programs (`read.b`, `sync.b`, `mediate.b`), what it says, how it ends and every file it writes, the same
+  bytes as gcc's `basm`;
+- `b`: `tests/run.sh` with it in place of gcc's `b`: every source counted identically, the model's 147 cases and the
+  store's 15 identical both ways, all four meetings (B nodes and C nodes) in the same states as with gcc's `b`, the
+  impostor refused; side by side with gcc's `b` on 24 commands (build, hash, merge, diff, apply, ask, count, send,
+  receive, mediate, audit), every output, exit and file the same bytes.
+
+C can be built from B; B is built from nothing of C (`bin/b` rebuilds itself). The C library's limits: host names that
+need DNS are not resolved (numeric addresses and `localhost` are); `%e`, `%g` and `%a` are not given (the kernel uses
+none); `log2` (the kernel's trace only) is accurate, not glibc's to the last bit. The C kernel built by B runs about four
+times slower than gcc's (`tests/run.sh` 4 m 18 s against about 1 m): the code is written for exactness first.
 
 ## The plan
 

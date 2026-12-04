@@ -7,6 +7,7 @@ use "cc/gen.b"
 use "cc/stmt.b"
 use "cc/acts.b"
 use "as/defs.b"
+name ARGP from arg 1
 use "cc/main.b"
 make ASRC nout
 walk i from 0 to nout { ASRC[i] = OUTB[i] }

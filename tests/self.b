@@ -13,6 +13,7 @@
 ;      a node gives every source exactly. Asked, it says where a query's parts stand, and what follows.
 ;   6. One node listening while three arrive in turn, stopping when a meeting changes nothing.
 ;   7. Three nodes closing through whom they know.
+;   And C built by B: cb builds C programs (cb/tests), each printing what it must.
 
 whole SB u8         ; a string being built
 whole T u8          ; a text, as written here
@@ -561,6 +562,34 @@ text T "under.out"  do wpath  text T "tests/under.expected"  do lit_pq  do same_
 when sm == 0 { text T "under.b: B on Linux (sys, @, view) not as it must be"  do bad }
 say "B on Linux: a call to the system, a whole's address, a view of any memory, as tests/under.expected says\n"
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
+
+; ==== C built by B: cb, then C programs it builds, each as it must print ====
+do sb0  text T "bin/b"  do arg_t  text T "cb.b"  do arg_t  text T "cb"  do arg_w
+text T "o.cb"  do wpath_o  do go
+when st != 0 { text T "cb did not build"  do bad }
+walk ct from 0 to 2 {
+  do sb0  text T "cb"  do arg_w  text T "cb"  do arg_t
+  when ct == 0 { text T "cb/tests/basics.c" } else { text T "cb/tests/doubles.c" }
+  do arg_t  text T "-o"  do arg_t  text T "ctest"  do arg_w
+  text T "o.ct"  do wpath_o  do go
+  when st != 0 { text T "cb did not build a C test"  do bad }
+  do sb0  text T "ctest"  do arg_w
+  text T "ctest.out"  do wpath_o  do go
+  ; what it printed, and how it ended, against what it must
+  take F1 from path PO
+  do sb0
+  walk j from 0 to #F1 { SB[j] = F1[j] }
+  nsb = #F1
+  text T "exit "  do sbt  sv = st  do sbn  SB[nsb] = 10  nsb += 1
+  make F2 nsb
+  walk j from 0 to nsb { F2[j] = SB[j] }
+  give F2 #F2 to path PO
+  text T "ctest.out"  do wpath
+  when ct == 0 { text T "cb/tests/basics.expected" } else { text T "cb/tests/doubles.expected" }
+  do lit_pq  do same_pq
+  when sm == 0 { text T "a C program cb built did not print what it must"  do bad }
+}
+say "C built by B: cb (C front, B's compiler for the library, B's assembler) builds cb/tests/basics.c and doubles.c, each as it must print\n"
 
 ; ==== 3. a store of this repository's own texts ====
 text T "count"  do build

@@ -365,7 +365,7 @@ act pad {  ; pn bytes pc0
   walk j from 0 to pn { do pb_put }
 }
 act fmt_run {  ; the format at fp, its arguments from CA[fa] on, onto PB (npb bytes)
-  shares ba bb bc bd bix bk bn bt bv dk de dm ds dux fa fp nb1 nb2 nb3 npb pc0 pn sl sp
+  shares ba bb bc bd bix bk bn bt bgv dk de dm ds dux fa fp nb1 nb2 nb3 npb pc0 pn sl sp
   local q ai c minus zero plus space alt width prec lng conv v neg nd b0 up s0 n0 str sh rb sb
   npb = 0
   sp = fp
@@ -494,7 +494,7 @@ act fmt_run {  ; the format at fp, its arguments from CA[fa] on, onto PB (npb by
         walk j from 0 to 3 { NB[2 - j] = VC[j] }
         nd = 3
       } else {
-        bv = dm  do bg_set
+        bgv = dm  do bg_set
         walk j from 0 to prec { bk = 10  do bg_mul }
         when de >= 1075 { bn = de - 1075  do bg_shl } else {
           sh = 1075 - de

@@ -7,5 +7,6 @@ use "cc/gen.b"
 use "cc/stmt.b"
 use "cc/acts.b"
 
+name ARGP from arg 1
 use "cc/main.b"
 give OUTB nout to arg 2

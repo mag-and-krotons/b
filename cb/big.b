@@ -28,9 +28,9 @@ act bg_trim {  ; nb1: no high zero words
   walk { close when nb1 == 0  close when BG1[nb1 - 1] != 0  nb1 -= 1 }
 }
 act bg_set {
-  shares bv nb1
-  BG1[0] = bv & 0xffffffff
-  BG1[1] = bv >> 32
+  shares bgv nb1
+  BG1[0] = bgv & 0xffffffff
+  BG1[1] = bgv >> 32
   nb1 = 2
   do bg_trim
 }
@@ -132,10 +132,10 @@ act bg_div10 {
   do bg_trim
 }
 act bg_low {
-  shares bv nb1
-  bv = 0
-  when nb1 > 0 { bv = BG1[0] }
-  when nb1 > 1 { bv = bv | (BG1[1] << 32) }
+  shares bgv nb1
+  bgv = 0
+  when nb1 > 0 { bgv = BG1[0] }
+  when nb1 > 1 { bgv = bgv | (BG1[1] << 32) }
 }
 act bg_copy {
   shares nb1 nb2

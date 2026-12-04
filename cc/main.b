@@ -1,5 +1,4 @@
-; cc/main: the program at arg 1, compiled to the B assembly in OUTB (nout bytes) (the cc/ acts first)
-whole ARGP u8
+; cc/main: the program at the path in ARGP, compiled to the B assembly in OUTB (nout bytes) (the cc/ acts first)
 
 make SYMB 1 << 24
 make SYO 1 << 20
@@ -20,7 +19,6 @@ nseen = 0
 do keywords
 
 ; the program, every use in place
-name ARGP from arg 1
 make UPATH #ARGP + 1
 walk q from 0 to #ARGP { UPATH[q] = ARGP[q] }
 UPATH[#ARGP] = 0
