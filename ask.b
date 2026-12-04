@@ -6,14 +6,17 @@
 ;
 ;   ask_start      akcap (symbols), aknsrc (sources) -> an empty index of places
 ;   ask_hold       KNT (source aksrc) -> its text in AT, its positions standing in the index (the first place kept)
-;   ask_read       KNT (the query) -> akrun (the most symbols standing one after another), akg (where in AT the last of
-;                  them stands), akend (its position in the query), akread (symbols that stand somewhere)
+;   ask_read       KNT (the query) -> AKR, AKG (per position: how many stand one after another ending there, and
+;                  where in AT), akrun, akg, akend (the longest such part: its length, where its last symbol stands,
+;                  and its position in the query), akread (symbols that stand somewhere)
 use "know.b"
 
 whole AKH u64       ; a key (as know_key's)
 whole AKV u64       ; the place: where in AT, plus 1 (0: empty)
 whole AT u8         ; every held text, one after another, a 0 between
 whole ASB u64       ; where each source begins in AT
+whole AKR u64       ; per position of the query: how many symbols stand one after another, ending there (0: none)
+whole AKG u64       ; per position of the query: where in AT it stands
 
 act ask_start {
   shares akat akcap akmask akshift aknsrc
@@ -65,6 +68,8 @@ act ask_read {  ; the query in KNT. Standing at a place, one step ahead: the nex
   akread = 0
   run = 0
   g = 0
+  make AKR #KNT + 1
+  make AKG #KNT + 1
   walk p from 0 to #KNT {
     ahead = 0
     when run > 0 and g + 1 < #AT and AT[g + 1] == KNT[p] { ahead = 1  g += 1  run += 1  akread += 1 }
@@ -87,6 +92,8 @@ act ask_read {  ; the query in KNT. Standing at a place, one step ahead: the nex
         walk { close when run > p or run > g  close when AT[g - run] != KNT[p - run]  run += 1 }
       }
     }
+    AKR[p] = run
+    AKG[p] = g
     when run > 0 and run >= akrun { akrun = run  akg = g  akend = p }
   }
 }

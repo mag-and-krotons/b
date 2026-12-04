@@ -11,7 +11,7 @@
 #      holding a source under a name its counts do not give: that one skipped and never given; afterwards the same
 #      state, each holding everything both held, every file equal to its original. At rest a store holds texts only (the
 #      counts made when it wakes); one known almost entirely, as its remainder. Woken, a node gives every source exactly.
-#      Asked, a node says where a query stands in what it holds, and what follows there.
+#      Asked, a node says the parts of a query that stand in what it holds (each where), and what follows its end.
 #   6. One B node listening while three arrive in turn: it meets each, listens again after each, and stops when a
 #      meeting changes nothing; every store then holds everything.
 #   7. Three B nodes closing through whom they know: X meets Y and then Z (learning where each can be reached); then,
@@ -150,18 +150,21 @@ for f in "$w/ref"/*.cnt; do nm=$(basename "$f" .cnt)
 done
 [ -e "$w/n1/$ed.rm" ] && [ ! -e "$w/n1/$ed.txt" ] || fail "the woken node did not rest again"
 echo "a node woken from its texts and remainders: the same ${s0}, every source given exactly (text and counts), at rest again"
-# asking: a line of know.b stands where it is in it, and what follows there is know.b's next line; random words depart
-kn=$("$w/count" "$here/know.b" "$w/kn.cnt"); line=$(grep -n '^act know_slot {' "$here/know.b" | cut -d: -f1)
-printf 'act know_slot {' > "$w/q"
+# asking: a query joined from a line of know.b and a line of band.b stands as those two parts, each where it is, and what
+# follows is band.b's text after its line; words held nowhere stand nowhere
+kn=$("$w/count" "$here/know.b" "$w/kn.cnt"); kl=$(grep -n '^act know_slot {' "$here/know.b" | cut -d: -f1)
+bn=$("$w/count" "$here/band.b" "$w/bn.cnt"); bl=$(grep -n '^act bturn {' "$here/band.b" | cut -d: -f1)
+printf 'act know_slot {act bturn {' > "$w/q"
 "$w/meet" "$w/n1" ask "$w/q" > "$w/a.log"
-grep -q "it stands in ${kn%????} at line $line: 15 symbols one after another" "$w/a.log" || { cat "$w/a.log"; fail "a line held did not stand where it is"; }
-sed -n "${line},$((line + 1))p" "$here/know.b" | cut -c16- | head -1 > "$w/want"; sed -n "$((line + 1))p" "$here/know.b" >> "$w/want"
+grep -q "in 2 parts; 0 stand nowhere" "$w/a.log" && grep -q "\"act know_slot {\"  15 symbols, in ${kn%????} at line $kl\$" "$w/a.log" \
+  && grep -q "\"act bturn {\"  11 symbols, in ${bn%????} at line $bl\$" "$w/a.log" || { cat "$w/a.log"; fail "a query of two held lines did not stand as them"; }
+sed -n "${bl},$((bl + 1))p" "$here/band.b" | cut -c12- | head -1 > "$w/want"; sed -n "$((bl + 1))p" "$here/band.b" >> "$w/want"
 sed -n '/what follows there/,$p' "$w/a.log" | sed -n 2,3p > "$w/got"
-cmp -s "$w/want" "$w/got" || { cat "$w/a.log"; fail "what follows is not the held text's rest of the line and next line"; }
+cmp -s "$w/want" "$w/got" || { cat "$w/a.log"; fail "what follows is not the held text after where the query ends"; }
 printf 'zebra quantum violin' > "$w/q"
-"$w/meet" "$w/n1" ask "$w/q" | grep -q "it departs from all this node holds" || fail "words held nowhere did not depart"
+"$w/meet" "$w/n1" ask "$w/q" | grep -q "0 stand in what this node holds" || fail "words held nowhere stood somewhere"
 [ -z "$(ls "$w/n1" | grep '\.cnt$' | grep -v "$bad")" ] || fail "asked, the node did not rest"
-echo "asking a node: a held line stands where it is (know.b line $line) and what follows there is the held text itself; words held nowhere depart"
+echo "asking a node: a query of two held lines stands as those two parts (know.b $kl, band.b $bl), what follows is band.b's own text; words held nowhere stand nowhere"
 
 # ---- 6. one node listening, several arriving ----
 third=$((n / 3)); two=$((2 * third))

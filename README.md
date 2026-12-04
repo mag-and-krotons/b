@@ -392,6 +392,39 @@ original byte for byte, in the same state; B against C unchanged.
 position of every held text stands at the place where its walks close (the first place kept). A query's position is
 read at the longest walk that closes, which gives a place; standing there, the next symbol is one step ahead (the held
 text's next symbol, or the query departs there); standing anew, one step back as far as the query and the held text
+agree. Nothing is searched. The answer is the query's parts: each stretch of 6 symbols or more standing one after
+another in a held text, with the source and line it stands at; what stands in no part is new to the node; and what
+follows where the query's end stands, in the held text there.
+
+On the repository's 52 texts: `act know_slot {act bturn {` stands as two parts, `know.b` line 68 and `band.b` line 33,
+and what follows is `band.b`'s own text after its line. A sentence held nowhere verbatim stands as the parts it is
+made of (73 symbols: 71 in 10 parts from 7 sources, 2 nowhere). `zebra quantum violin` stands nowhere. An answer takes
+0.6 s, most of it placing every held position (337 KB, walks of 4 down to 1). The parts are what is held, word-sized
+where the query is new; joining them into something none of them says is not done.
+
+## A store holds texts; what it knows, as remainder
+
+At rest a node's store holds each source as its text alone (`NAME.txt`): the counts a meeting reads are the text's, and
+the node makes them when it wakes (checking they give the source's name), and drops them when it rests. A source it
+takes and already knows almost entirely (9 in 10 of its symbols known) is held as its remainder instead, when that is
+smaller than its text: `NAME.rm` is the base (the names of every source the node held before the meeting) and the
+source read against them with reading 8, written only once it reads back to the very text. Waking, the node rebuilds
+those too (each once its whole base is there). `bmeet STORE wake` only wakes the store, for whatever else reads its
+files (the C kernel, in `tests/meet_test.sh`). `drop path P` (or `drop arg N`) is the language's act for it: the file
+is gone, and one that was not there is gone already.
+
+Remainders taken in one meeting share their base, which is opened once when the node wakes (12 remainders: 0.85 to
+0.30 s). A store of the repository's 53 texts: 340,657 bytes at rest (20 sources as remainders), where its texts and counts were
+7,103,607. Waking it counts every text in 56 ms. An edited copy of `reader.b` (a line in 40 changed), 30,465 symbols,
+95.6 % known: 206 bytes. Woken, a node gave every source to a node holding nothing, text and counts each equal to the
+original byte for byte, in the same state; B against C unchanged.
+
+## Asking a node (`ask.b`)
+
+`bmeet STORE ask QUERY` reads the query on the structure against everything the node holds, as `know.b` reads: every
+position of every held text stands at the place where its walks close (the first place kept). A query's position is
+read at the longest walk that closes, which gives a place; standing there, the next symbol is one step ahead (the held
+text's next symbol, or the query departs there); standing anew, one step back as far as the query and the held text
 agree. Nothing is searched. The node says where the most of the query stands one symbol after another (the source and
 its line) and, when the query stands there to its end, what follows there in the held text.
 
