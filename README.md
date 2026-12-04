@@ -322,6 +322,11 @@ the longest walk that closes (K first, down to 1). 500,000 symbols of prose neve
 of the same dictionary, walks of 6 down to 1: 99.4 % read; the symbol among those met at 88.5 %, 3.15 met on average;
 where one symbol is met (64 % of positions) it is the symbol 90.2 % of the time; 1.6 s.
 
+Tried and not kept: walks of different lengths each side (every split of a total, the longest total first, the symbol
+read where all closing walks agree). More positions are read to one symbol (79.3 % against 63.7 %) and more to exactly
+the right one (67.8 % against 57.5 %), but a single symbol is right less often (85.5 % against 90.2 %), at 10 % of
+positions the closing walks agree on no symbol at all, and it takes 12.3 s and 788 MB against 1.6 s and 100 MB.
+
 ## The plan
 
 `PLAN.md`: where B stands, what decides whether it lasts, and the phases (a frozen corpus and the reader's benchmark,
