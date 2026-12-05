@@ -9,7 +9,7 @@ no centre.
 
 The whole stack is 12,046 lines, in 58 files of `.b`, `.sa` and `.s`:
 
-    find . -type f \( -name '*.b' -o -name '*.sa' -o -name '*.s' \) | sort | xargs wc -l
+    find . -type f \( -name '*.b' -o -name '*.sa' -o -name '*.s' \) -not -path './examples/*' | sort | xargs wc -l
 
 (That count is this repository, tests, `sim/names.b` and `tools/unpack.b` included.) One person can read it, from the
 seed to bare metal, with nothing underneath. The trusting-trust question becomes checkable: the compiler, the assembler,
