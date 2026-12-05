@@ -1,0 +1,33 @@
+; walk: where a text stands on the structure: each symbol turned by its own twist, zeta^(d + 1), and all of it summed;
+; what does not come back is the walk's remainder (band.b's walk, here on the structure's assembly)
+        READ R1 1          ; the text; R1 its length
+        SET R12 0          ; the remainder: R12 + R13 zeta + R14 zeta^2 + R15 zeta^3
+        SET R13 0
+        SET R14 0
+        SET R15 0
+        SET R8 1           ; the twist: zeta^0, turned once before each symbol
+        SET R9 0
+        SET R10 0
+        SET R11 0
+        SET R2 0           ; d
+        HOME R1 done
+step:   TURN R8
+        LOAD R3 R2         ; the symbol at d
+        TIMES R4 R3 R8
+        ADD R12 R12 R4
+        TIMES R4 R3 R9
+        ADD R13 R13 R4
+        TIMES R4 R3 R10
+        ADD R14 R14 R4
+        TIMES R4 R3 R11
+        ADD R15 R15 R4
+        WALK R2 R1 step
+done:   SAYT "the walk's remainder: "
+        SAY R12
+        SAYT " "
+        SAY R13
+        SAYT " "
+        SAY R14
+        SAYT " "
+        SAY R15
+        SAYT "\n"

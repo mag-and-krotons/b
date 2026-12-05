@@ -15,8 +15,8 @@
 whole PC u8         ; per n of the walk from home (0 .. 11): the pair there
 whole PS u8         ; per pair: how many steps from home it stands (the order of the band)
 whole ST u8         ; per pair: the next pair, and 16 if the step comes home (a lap)
-whole AT u8         ; per pair a, pair b (a * 16 + b): a walked b's steps on: the pair, and 16 per lap
-whole MT u8         ; per pair a, pair b: b walked a's times from home: the pair, and the laps * 16
+whole AT u8         ; per pair a, pair b (a * 16 + b): a walked b's steps on: the pair, and 16 if it passed home
+whole MT u8         ; per pair a, pair b: b walked a's times from home: the pair, and its laps, as a pair, * 16
 whole RT u8         ; per pair: the pair that brings it home (its rest of the lap)
 whole VA u8
 whole VB u8
@@ -28,7 +28,7 @@ whole VD u8         ; decimal digits, lowest first
 
 act base_start {  ; the band, walked once from home: everything after is read from it
   shares na nb nr
-  local c p q a b s s0 t r laps
+  local c p q a b s s0 t r passed lp
   make PC 12
   make PS 16
   make ST 16
@@ -62,34 +62,34 @@ act base_start {  ; the band, walked once from home: everything after is read fr
       a = PC[ia]
       b = PC[ib]
       s = a
-      laps = 0
+      passed = 0
       t = PC[0]
       walk {
         close when t == b
         s0 = ST[s]
-        when s0 >= 16 { laps += 1 }
+        when s0 >= 16 { passed = 16 }
         s = s0 & 15
         t = ST[t] & 15
       }
-      AT[a * 16 + b] = s | (laps << 4)
+      AT[a * 16 + b] = s | passed
     }
   }
-  ; times: b walked from home as many times as a stands from home; its laps counted
+  ; times: b walked from home as many times as a stands from home; each time it passes home, its laps one step on
   walk ia from 0 to 12 {
     walk ib from 0 to 12 {
       a = PC[ia]
       b = PC[ib]
       s = PC[0]
-      laps = 0
+      lp = PC[0]
       t = PC[0]
       walk {
         close when t == a
         r = AT[s * 16 + b]
-        laps += r >> 4
+        when r >= 16 { lp = ST[lp] & 15 }
         s = r & 15
         t = ST[t] & 15
       }
-      MT[a * 16 + b] = s | (laps << 4)
+      MT[a * 16 + b] = s | (lp << 4)
     }
   }
   ; the rest of the lap: what brings a pair home
@@ -131,10 +131,10 @@ act v_add {
     a = PC[0]  when j < na { a = VA[j] }
     b = PC[0]  when j < nb { b = VB[j] }
     r = AT[a * 16 + b]
-    ; the lap from the band below: one step more
+    ; the lap from the band below: one step more (a band's sum passes home once at most)
     when lap == 1 {
       s0 = ST[r & 15]
-      r = (s0 & 15) | (((r >> 4) + (s0 >> 4)) << 4)
+      when s0 >= 16 { r = (s0 & 15) | 16 } else { r = (s0 & 15) | (r & 16) }
     }
     VR[j] = r & 15
     lap = r >> 4
@@ -179,8 +179,11 @@ act v_times {  ; band by band: a's band times b's band, its laps carried, all ad
       t = AT[VW[i + j] * 16 + (r & 15)]
       s0 = AT[(t & 15) * 16 + lap]
       VW[i + j] = s0 & 15
-      ; the laps carried on: the product's, and one per closing passed (never more than 11: what one band holds)
-      lap = PC[(r >> 4) + (t >> 4) + (s0 >> 4)]
+      ; the laps carried on: the product's (a pair), one step on for each closing passed in adding (it stays within
+      ; a band: never more than 11)
+      lap = r >> 4
+      when t >= 16 { lap = ST[lap] & 15 }
+      when s0 >= 16 { lap = ST[lap] & 15 }
     }
     ; the last lap into the band above, and on while it closes
     k = i + nb
@@ -188,7 +191,8 @@ act v_times {  ; band by band: a's band times b's band, its laps carried, all ad
       close when lap == PC[0]
       t = AT[VW[k] * 16 + lap]
       VW[k] = t & 15
-      lap = PC[t >> 4]
+      lap = PC[0]
+      when t >= 16 { lap = PC[1] }
       k += 1
     }
   }
@@ -249,16 +253,16 @@ act v_write {  ; VA in decimal: divided by ten again and again, each time from t
       VA[0] = VW[j]
       na += 1
       walk { close when na == 0  close when VA[na - 1] != PC[0]  na -= 1 }
-      g = 0
+      g = PC[0]
       walk {
         vd = 10  do v_small
         do v_order
         close when vo == 0
         do v_take
         do v_ra
-        g += 1
+        g = ST[g] & 15
       }
-      VQ[j] = PC[g]
+      VQ[j] = g
     }
     dg = 0
     when na > 0 { dg = PS[VA[0]] }

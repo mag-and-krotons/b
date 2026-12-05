@@ -14,6 +14,10 @@
 ;   SAME A B L       to L if A and B are the same          WALK R N L     R one step on; back to L while R is before N
 ;   JUMP L           to L          L:   a place in the program
 ;   SAY A            A written in decimal                  SAYT "text"    the text (\n a new line)
+;   READ R k         the text named by the program's argument k into the cells from 0; R: how many symbols
+;   WRITE R k        the cells 0 .. R - 1 to the file named by argument k
+;   LOAD R A         R := the cell at A                    STORE R A      the cell at A := R (its lowest 4 bands)
+;   BANDS R k        R closed at k bands (what lies above them dropped)
 ;   END              the end
 ; Comments start with ';'.
 use "base.b"
@@ -156,7 +160,7 @@ act tok_is {  ; sti: token at is the text in SAT
 
 act sa_line {  ; the instruction on this line
   shares an at fv le0 ls0 na nas nb nr nsd nsdt nst ntx rg sline sti vd wn
-  local op a b d ins sg o
+  local op a b d ins sg o k c
   do line_tokens
   when nst > 0 {
     at = 0
@@ -189,6 +193,11 @@ act sa_line {  ; the instruction on this line
       text SAT "SAYT"  do tok_is  when sti == 1 { ins = 13 }
       text SAT "END"  do tok_is  when sti == 1 { ins = 14 }
       text SAT "TURN"  do tok_is  when sti == 1 { ins = 15 }
+      text SAT "READ"  do tok_is  when sti == 1 { ins = 16 }
+      text SAT "WRITE"  do tok_is  when sti == 1 { ins = 17 }
+      text SAT "LOAD"  do tok_is  when sti == 1 { ins = 18 }
+      text SAT "STORE"  do tok_is  when sti == 1 { ins = 19 }
+      text SAT "BANDS"  do tok_is  when sti == 1 { ins = 20 }
       when ins == 0 { text SAT "no such instruction"  do sa_err }
       when ins == 1 {
         wn = 3  do want
@@ -295,6 +304,29 @@ act sa_line {  ; the instruction on this line
         at = 1  do sreg
         when rg > 12 { text SAT "TURN takes R0 .. R12: the twist is it and the three after it"  do sa_err }
         do set_i  text SAT "sa_turn"  do call_t
+      }
+      when ins == 16 or ins == 17 or ins == 20 {
+        wn = 3  do want
+        ; the number after the register: an argument's place, or how many bands
+        at = 2
+        k = 0
+        walk j from 0 to SKL[2] {
+          c = SAS[SKO[2] + j]
+          when c < 48 or c > 57 { text SAT "a decimal number here"  do sa_err }
+          k = k * 10 + c - 48
+        }
+        text SAT "SET r0 "  do a_t  an = k  do a_n  do a_nl
+        text SAT "STORE8 - - 1 V_sa_n r0"  do a_line
+        at = 1  do sreg
+        when ins == 16 { do set_k  text SAT "sa_read"  do call_t }
+        when ins == 17 { do set_i  text SAT "sa_write"  do call_t }
+        when ins == 20 { do set_i  text SAT "sa_bands"  do call_t }
+      }
+      when ins == 18 or ins == 19 {
+        wn = 3  do want
+        at = 2  do sreg  do set_j
+        at = 1  do sreg
+        when ins == 18 { do set_k  text SAT "sa_load"  do call_t } else { do set_i  text SAT "sa_store"  do call_t }
       }
       when ins == 14 {
         wn = 1  do want

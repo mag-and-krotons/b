@@ -532,6 +532,29 @@ do sb0  text T "firstsa"  do arg_w  text T "firstsa.out"  do wpath_o  do go
 text T "firstsa.out"  do wpath  text T "tests/first.sa.expected"  do lit_pq  do same_pq
 when sm == 0 { text T "first.sa: the structure's assembly did not give what it must"  do bad }
 say "the structure's assembly: sa builds tests/first.sa (factorials to 30, F(100), sides below home, the twist home at 12), as it must\n"
+; texts in and out: a text turned around twice is the same text
+do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "tests/copy.sa"  do arg_t  text T "copysa"  do arg_w
+text T "o.csa"  do wpath_o  do go
+when st != 0 { text T "sa did not assemble tests/copy.sa"  do bad }
+do sb0  text T "copysa"  do arg_w  text T "README.md"  do arg_t  text T "turned1"  do arg_w  text T "o.c1"  do wpath_o  do go
+do sb0  text T "copysa"  do arg_w  text T "turned1"  do arg_w  text T "turned2"  do arg_w  text T "o.c2"  do wpath_o  do go
+text T "turned2"  do wpath  text T "README.md"  do lit_pq  do same_pq
+when sm == 0 { text T "copy.sa: a text turned around twice is not the same"  do bad }
+; where a text stands: the walk on the assembly, the same as band.b's
+do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "tests/walk.sa"  do arg_t  text T "walksa"  do arg_w
+text T "o.wsa"  do wpath_o  do go
+when st != 0 { text T "sa did not assemble tests/walk.sa"  do bad }
+text T "tests/walkb"  do build
+walk wt from 0 to 4 {
+  when wt == 0 { text F4 "band.b" } else when wt == 1 { text F4 "base.b" } else when wt == 2 { text F4 "sa.b" } else { text F4 "README.md" }
+  do sb0  text T "walksa"  do arg_w  make T #F4  walk j from 0 to #F4 { T[j] = F4[j] }  do arg_t
+  text T "w1.out"  do wpath_o  do go
+  do sb0  text T "walkb"  do arg_w  make T #F4  walk j from 0 to #F4 { T[j] = F4[j] }  do arg_t
+  text T "w2.out"  do wpath_o  do go
+  text T "w1.out"  do wpath  text T "w2.out"  do wpath_q  do same_pq
+  when sm == 0 { text T "walk.sa: where a text stands differs from band.b's walk"  do bad }
+}
+say "on the assembly: texts in and out (turned around twice, the same); where a text stands, the same as band.b's walk\n"
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
 
 ; ==== 3. a store of the repository's own texts ====

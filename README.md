@@ -44,10 +44,14 @@ Instructions on 16 registers, each a value band upon band with its side (at home
     SET R n   MOVE R A   STEP R   ADD R A B   TAKE R A B   TIMES R A B   TURN R
     HOME A L   BEFORE A B L   SAME A B L   WALK R N L   JUMP L   L:   SAY A   SAYT "text"   END
 
+    READ R k   WRITE R k   LOAD R A   STORE R A   BANDS R k
+
 `TURN R` turns the twist held in R .. R+3 (over 1, ζ, ζ², ζ³) by ζ, with ζ⁴ = ζ² − 1. `sa` turns a program into
 machine code: its jumps are the machine's, its operations the base's (the runtime `sart.b`, compiled by B's own
 compiler), both assembled by B's assembler. `tests/first.sa`: factorials to 30!, F(100), values below home, and the
-twist home after 12 turns (ζ⁶ = −1).
+twist home after 12 turns (ζ⁶ = −1). A memory of cells (each up to 4 bands); texts read in and written out, a
+file's bytes becoming positions by a walk from home (`tests/copy.sa`: a text turned around twice is the same). Where
+a text stands, its walk on the structure, on the assembly (`tests/walk.sa`), the same as `band.b`'s walk.
 
 ## What a node holds (`hold.b`)
 
