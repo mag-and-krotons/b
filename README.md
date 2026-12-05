@@ -143,9 +143,17 @@ out at the end on the second serial line (its name, a 0, its size in 8 bytes, it
     qemu-system-x86_64 -m 1024 -kernel rem.img -append "held text rm" -initrd "held,text" \
         -serial stdio -serial file:written -display none -device isa-debug-exit,iobase=0xf4,iosize=0x04
 
+A stream is a wire: the third serial line, to another machine (QEMU joins two machines' lines over a socket; real
+machines, a cable). Two machines running `node.sa` meet over it as two nodes meet under Linux:
+
+    qemu-system-x86_64 ... -kernel node.img -append "A listen 1 5" -initrd A -serial stdio -serial file:A.out \
+        -serial tcp:127.0.0.1:5600,server=on,wait=on
+    qemu-system-x86_64 ... -kernel node.img -append "B reach 127.0.0.1 1" -initrd B -serial stdio -serial file:B.out \
+        -serial tcp:127.0.0.1:5600
+
 `tests/hello.s` says its words on the serial line; `tests/first.sa` gives on the machine itself exactly what it gives
 under Linux; `copy.sa` and `rem.sa` write there exactly what they write under Linux, and `unrem.sa`, in another boot,
-makes the edited text again from that remainder.
+makes the edited text again from that remainder; two machines meet over the wire, each given the steps it lacked.
 
 ## B checks itself
 

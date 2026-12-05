@@ -824,7 +824,60 @@ when qm == 0 {
   text T "backb"  do q2file
   text T "backb"  do wpath  text T "sa_edited"  do wpath_q  do same_pq
   when qok == 0 or sm == 0 { text T "unrem.sa on the machine itself did not make the text again"  do bad }
-  say "the machine itself (QEMU, no Linux under it): boot.b's image starts it in 64-bit mode; tests/hello.s says its words on the serial line; tests/first.sa gives what it must; files the boot loader brings read, files written passed out: copy.sa and rem.sa write what they write under Linux, unrem.sa makes the edited text again\n"
+  ; two machines meet over a wire (their third serial lines): each gives the steps the other lacks
+  do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "k/node.sa"  do arg_t  text T "bp.s"  do arg_w
+  text T "o.bn"  do wpath_o  do go
+  do sb0  text T "boot"  do arg_w  text T "bp.s"  do arg_w  text T "node.img"  do arg_w  text T "o.bo"  do wpath_o  do go
+  do sb0  text T "kput"  do arg_w  text T "empty0"  do arg_w  text T "1"  do arg_t  text T "y"  do arg_t
+  text T "band.b"  do arg_t  text T "wa"  do arg_w  text T "o.w1"  do wpath_o  do go
+  do sb0  text T "kput"  do arg_w  text T "empty0"  do arg_w  text T "2"  do arg_t  text T "z"  do arg_t
+  text T "base.b"  do arg_t  text T "wb"  do arg_w  text T "o.w2"  do wpath_o  do go
+  ; A listens: the wire waits for B
+  do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+  text T "-kernel"  do arg_t  text T "node.img"  do arg_w
+  text T "-append"  do arg_t  do sbw  text T "wa listen 1 5"  do sbt  do sbz
+  text T "-initrd"  do arg_t  text T "wa"  do arg_w
+  text T "-serial"  do arg_t  text T "file:"  do sbt  do sbw  text T "wa1"  do sbt  do sbz
+  text T "-serial"  do arg_t  text T "file:"  do sbt  do sbw  text T "wa2"  do sbt  do sbz
+  text T "-serial"  do arg_t  text T "tcp:127.0.0.1:"  do sbt  sv = port + 20  do sbn
+  text T ",server=on,wait=on"  do sbt  do sbz
+  text T "-display"  do arg_t  text T "none"  do arg_t  text T "-no-reboot"  do arg_t
+  text T "-device"  do arg_t  text T "isa-debug-exit,iobase=0xf4,iosize=0x04"  do arg_t
+  text T "qa.log"  do wpath_o  do to_cm
+  start lid from CM to path PO
+  pause 1000
+  do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+  text T "-kernel"  do arg_t  text T "node.img"  do arg_w
+  text T "-append"  do arg_t  do sbw  text T "wb reach 127.0.0.1 1"  do sbt  do sbz
+  text T "-initrd"  do arg_t  text T "wb"  do arg_w
+  text T "-serial"  do arg_t  text T "file:"  do sbt  do sbw  text T "wb1"  do sbt  do sbz
+  text T "-serial"  do arg_t  text T "file:"  do sbt  do sbw  text T "wb2"  do sbt  do sbz
+  text T "-serial"  do arg_t  text T "tcp:127.0.0.1:"  do sbt  sv = port + 20  do sbn  do sbz
+  text T "-display"  do arg_t  text T "none"  do arg_t  text T "-no-reboot"  do arg_t
+  text T "-device"  do arg_t  text T "isa-debug-exit,iobase=0xf4,iosize=0x04"  do arg_t
+  text T "qb.log"  do wpath_o  do go
+  wait lst for lid
+  ; each store, as the machine wrote it back, looked at here
+  walk wm from 0 to 2 {
+    make F1 0
+    when wm == 0 { text T "wa2" } else { text T "wb2" }
+    do wpath  take F1 from path PP
+    make F2 #F1  walk j from 0 to #F1 { F2[j] = F1[j] }
+    text T "qo2"  do wpath  give F2 #F2 to path PP
+    when wm == 0 { text T "waa" } else { text T "wba" }
+    do q2file
+    when qok == 0 { text T "node.sa on the machine itself did not write its store back"  do bad }
+  }
+  do sb0  text T "klook"  do arg_w  text T "waa"  do arg_w  text T "look1"  do wpath_o  do go
+  do sb0  text T "klook"  do arg_w  text T "wba"  do arg_w  text T "look2"  do wpath_o  do go
+  text T "look1"  do wpath  take F1 from path PP
+  text T "2 steps"  do has  k1 = hs
+  do sb0  text T "ktext"  do arg_w  text T "waa"  do arg_w  text T "z"  do arg_t  text T "wz"  do arg_w  text T "o.wz"  do wpath_o  do go
+  text T "wz"  do wpath  text T "base.b"  do lit_pq  do same_pq  k2 = sm
+  do sb0  text T "ktext"  do arg_w  text T "wba"  do arg_w  text T "y"  do arg_t  text T "wy"  do arg_w  text T "o.wy"  do wpath_o  do go
+  text T "wy"  do wpath  text T "band.b"  do lit_pq  do same_pq
+  when k1 == 0 or k2 == 0 or sm == 0 { text T "two machines met over a wire, and did not each hold what the other gave"  do bad }
+  say "the machine itself (QEMU, no Linux under it): boot.b's image starts it in 64-bit mode; tests/hello.s says its words on the serial line; tests/first.sa gives what it must; files the boot loader brings read, files written passed out: copy.sa and rem.sa write what they write under Linux, unrem.sa makes the edited text again; two machines meet over a wire (node.sa), each given the steps it lacked, whole\n"
 } else { say "the machine itself: QEMU is not here; not tried\n" }
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
 

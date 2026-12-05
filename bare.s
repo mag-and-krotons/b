@@ -7,6 +7,10 @@
 ; Files: those the boot loader brought with the image (Multiboot's modules, each named by its first word), and those a
 ; program makes, kept in the machine's memory (32 MB of room each); at the end, every file written is passed out on
 ; the second serial line (port 0x2f8): its name, a 0, its size (8 bytes, the lowest first), its bytes.
+; Streams: one wire, the third serial line (port 0x3e8) to another machine. A stream asked for (41) is the wire (100;
+; a listening one 101); reaching (42), binding (49), listening (50), how it waits (54): nothing to do; someone arrives
+; (7, 43) while the wire has not yet been used for a meeting and ended; its bytes are read (0) as they come, at least
+; one, and written (1, 44) as the line takes them; ending it (3 on 100): the meeting over.
 ; Before the program: its arguments, the boot command line word by word, laid out as Linux lays them (the count, where
 ; each word is, a 0), and the stack below them (Bm_boot).
 Bm_call:
@@ -21,9 +25,25 @@ Bm_call:
         CMPI r0 5
         JE Bm_stat
         CMPI r0 3
-        JE Bm_zero
+        JE Bm_close
         CMPI r0 91
         JE Bm_zero
+        CMPI r0 44
+        JE Bm_wsend
+        CMPI r0 41
+        JE Bm_socket
+        CMPI r0 42
+        JE Bm_zero
+        CMPI r0 49
+        JE Bm_zero
+        CMPI r0 50
+        JE Bm_zero
+        CMPI r0 54
+        JE Bm_zero
+        CMPI r0 7
+        JE Bm_poll
+        CMPI r0 43
+        JE Bm_accept
         CMPI r0 11
         JE Bm_zero
         CMPI r0 231
@@ -89,11 +109,14 @@ SPACE Bm_nf 8
 SPACE Bm_pos 512
 SPACE Bm_names 4096
 SPACE Bm_nn 8
+SPACE Bm_wire 8
 
 ; ---- writing: to 1 and 2 the serial line; to a file, into its room ----
 Bm_write:
         CMPI r7 3
         JB Bm_say
+        CMPI r7 100
+        JE Bm_wsend
         PUSH r1
         PUSH r3
         PUSH r6
@@ -152,6 +175,8 @@ Bm_fret:
 
 ; ---- reading a file from where it is ----
 Bm_read:
+        CMPI r7 100
+        JE Bm_wread
         PUSH r1
         PUSH r3
         PUSH r6
@@ -240,6 +265,13 @@ Bm_ofound:
         STORE8 r9 - 1 16 r0
         SET r0 1
         STORE8 r9 - 1 32 r0
+        ; emptied to be written: room of its own (what the boot loader brought had only its own size)
+        LOAD8 r0 - - 1 Bm_free
+        STORE8 r9 - 1 8 r0
+        SET r3 33554432
+        STORE8 r9 - 1 24 r3
+        ADD r0 r3
+        STORE8 - - 1 Bm_free r0
 Bm_okeep:
         SET r0 0
         SET r3 Bm_pos
@@ -455,3 +487,90 @@ Bm_argsd:
         STORE8 r9 r1 8 0 r0
         COPY r4 r9
         JMP Bm_start
+
+; ---- the wire ----
+Bm_socket:
+        SET r0 100
+        BYTE 0xff 0xe1
+Bm_accept:
+        SET r0 100
+        BYTE 0xff 0xe1
+Bm_poll:
+        LOAD8 r0 - - 1 Bm_wire
+        CMPI r0 0
+        JNE Bm_pnone
+        SET r0 1
+        BYTE 0xff 0xe1
+Bm_pnone:
+        SET r0 0
+        BYTE 0xff 0xe1
+Bm_close:
+        CMPI r7 100
+        JNE Bm_zero
+        SET r0 1
+        STORE8 - - 1 Bm_wire r0
+        SET r0 0
+        BYTE 0xff 0xe1
+; r2 bytes from r6 onto the wire, each when the line can take it (its status, port 0x3ed: 32)
+Bm_wsend:
+        PUSH r2
+        PUSH r6
+        PUSH r8
+        PUSH r9
+        COPY r8 r2
+        COPY r9 r2
+Bm_wsb:
+        CMPI r8 0
+        JE Bm_wsd
+        SET r2 1005
+Bm_wsw:
+        INB
+        ANDI r0 32
+        CMPI r0 0
+        JE Bm_wsw
+        SET r2 1000
+        LOAD1 r0 r6 - 1 0
+        OUTB
+        ADDI r6 1
+        SUBI r8 1
+        JMP Bm_wsb
+Bm_wsd:
+        COPY r0 r9
+        POP r9
+        POP r8
+        POP r6
+        POP r2
+        BYTE 0xff 0xe1
+; up to r2 bytes from the wire into r6: at least one (waited for), then as many as have come (its status: 1)
+Bm_wread:
+        PUSH r2
+        PUSH r6
+        PUSH r8
+        PUSH r9
+        COPY r8 r2
+        SET r9 0
+Bm_wrb:
+        CMP r9 r8
+        JAE Bm_wrd
+        SET r2 1005
+        INB
+        ANDI r0 1
+        CMPI r0 0
+        JNE Bm_wrc
+        CMPI r9 0
+        JNE Bm_wrd
+        JMP Bm_wrb
+Bm_wrc:
+        SET r2 1000
+        INB
+        STORE1 r6 - 1 0 r0
+        ADDI r6 1
+        ADDI r9 1
+        JMP Bm_wrb
+Bm_wrd:
+        COPY r0 r9
+        POP r9
+        POP r8
+        POP r6
+        POP r2
+        BYTE 0xff 0xe1
