@@ -436,6 +436,40 @@ act same_dirs {  ; sm: every text in WK/<STP> is in WK/<F4>, the same bytes, and
   }
 }
 
+act qrun {  ; the image WK/T booted in QEMU: what boot loader gives it already in SB's last arguments is added by the
+  ; caller; here the machine's parts; serial out to WK/qo1, the second serial line to WK/qo2
+  shares nsb
+  text T "-serial"  do arg_t  text T "stdio"  do arg_t
+  text T "-serial"  do arg_t  do sbw  text T "file:"  nsb -= #WK + 1
+  walk j from 0 to #T { SB[nsb + j] = T[j] }  nsb += #T
+  walk j from 0 to #WK { SB[nsb + j] = WK[j] }  nsb += #WK
+  text T "/qo2"  do sbt  do sbz
+  text T "-display"  do arg_t  text T "none"  do arg_t  text T "-no-reboot"  do arg_t
+  text T "-device"  do arg_t  text T "isa-debug-exit,iobase=0xf4,iosize=0x04"  do arg_t
+}
+act q2file {  ; the file the machine passed out on its second serial line (WK/qo2: its name, a 0, 8 bytes of size, its
+  ; bytes) given to WK/T; qok 1 if one was there
+  shares qok
+  local i n
+  make F3 #T
+  walk j from 0 to #T { F3[j] = T[j] }
+  text T "qo2"  do wpath  take F1 from path PP
+  qok = 0
+  i = 0
+  walk { close when i >= #F1  close when F1[i] == 0  i += 1 }
+  when i + 9 <= #F1 {
+    n = 0
+    walk k from 0 to 8 { n = n | (F1[i + 1 + k] << (8 * k)) }
+    when i + 9 + n <= #F1 {
+      make F2 n
+      walk j from 0 to n { F2[j] = F1[i + 9 + j] }
+      make T #F3  walk j from 0 to #F3 { T[j] = F3[j] }
+      do wpath  give F2 n to path PP
+      qok = 1
+    }
+  }
+}
+
 ; ==== the work directory ====
 random F1 8
 make WK 27
@@ -748,7 +782,49 @@ when qm == 0 {
   when hs == 0 { text T "boot.b: the machine did not say what tests/hello.s says"  do bad }
   text T "bare2.out"  do wpath  text T "tests/first.sa.expected"  do lit_pq  do same_pq
   when sm == 0 { text T "first.sa on the machine itself did not give what it must"  do bad }
-  say "the machine itself (QEMU, no Linux under it): boot.b's image starts it in 64-bit mode; tests/hello.s says its words on the serial line; tests/first.sa gives what it must\n"
+  ; files on the machine: a text the boot loader brought turned around (copy.sa); a remainder made there (rem.sa),
+  ; and the text made again from it in another boot (unrem.sa)
+  walk bp from 0 to 3 {
+    do sb0  text T "sa"  do arg_w  text T "."  do arg_t
+    when bp == 0 { text T "tests/copy.sa" } else when bp == 1 { text T "k/rem.sa" } else { text T "k/unrem.sa" }
+    do arg_t
+    text T "bp.s"  do arg_w  text T "o.bp"  do wpath_o  do go
+    do sb0  text T "boot"  do arg_w  text T "bp.s"  do arg_w
+    when bp == 0 { text T "copy.img" } else when bp == 1 { text T "rem.img" } else { text T "unrem.img" }
+    do arg_w  text T "o.bq"  do wpath_o  do go
+  }
+  ; copy: README.md in, turned around out
+  do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+  text T "-kernel"  do arg_t  text T "copy.img"  do arg_w
+  text T "-append"  do arg_t  text T "README.md turned"  do arg_t
+  text T "-initrd"  do arg_t  text T "README.md"  do arg_t
+  do qrun  text T "qo1"  do wpath_o  do go
+  text T "turnedb"  do q2file
+  do sb0  text T "copysa"  do arg_w  text T "README.md"  do arg_t  text T "turnedl"  do arg_w  text T "o.c3"  do wpath_o  do go
+  text T "turnedb"  do wpath  text T "turnedl"  do wpath_q  do same_pq
+  when qok == 0 or sm == 0 { text T "copy.sa on the machine itself did not write what it writes under Linux"  do bad }
+  ; rem: sa.b held, sa_edited the text
+  do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+  text T "-kernel"  do arg_t  text T "rem.img"  do arg_w
+  text T "-append"  do arg_t  text T "sa.b "  do sbt  do sbw  text T "sa_edited rmb"  do sbt  do sbz
+  text T "-initrd"  do arg_t  text T "sa.b,"  do sbt  do sbw  text T "sa_edited"  do sbt  do sbz
+  do qrun  text T "qo1"  do wpath_o  do go
+  text T "rmb"  do q2file
+  k1 = qok
+  do sb0  text T "remsa"  do arg_w  text T "sa.b"  do arg_t  text T "sa_edited"  do arg_w  text T "rml"  do arg_w
+  text T "o.c4"  do wpath_o  do go
+  text T "rmb"  do wpath  text T "rml"  do wpath_q  do same_pq
+  when k1 == 0 or sm == 0 { text T "rem.sa on the machine itself did not make the remainder it makes under Linux"  do bad }
+  ; unrem: sa.b held, that remainder: the edited text again
+  do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+  text T "-kernel"  do arg_t  text T "unrem.img"  do arg_w
+  text T "-append"  do arg_t  text T "sa.b "  do sbt  do sbw  text T "rmb backb"  do sbt  do sbz
+  text T "-initrd"  do arg_t  text T "sa.b,"  do sbt  do sbw  text T "rmb"  do sbt  do sbz
+  do qrun  text T "qo1"  do wpath_o  do go
+  text T "backb"  do q2file
+  text T "backb"  do wpath  text T "sa_edited"  do wpath_q  do same_pq
+  when qok == 0 or sm == 0 { text T "unrem.sa on the machine itself did not make the text again"  do bad }
+  say "the machine itself (QEMU, no Linux under it): boot.b's image starts it in 64-bit mode; tests/hello.s says its words on the serial line; tests/first.sa gives what it must; files the boot loader brings read, files written passed out: copy.sa and rem.sa write what they write under Linux, unrem.sa makes the edited text again\n"
 } else { say "the machine itself: QEMU is not here; not tried\n" }
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
 

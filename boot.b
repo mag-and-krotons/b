@@ -24,14 +24,14 @@ act ib1 {  ; one byte
   ip += 1
 }
 
-; the program, after a jump over bare.s (which then begins 5 bytes into the code)
+; the program, after a jump to Bm_boot in bare.s (which then begins 5 bytes into the code)
 take PRG from arg 1
 text ASTRB "bare.s"
 make BP #ASTRB + 1
 walk j from 0 to #ASTRB { BP[j] = ASTRB[j] }
 BP[#ASTRB] = 0
 take BARE from path BP
-text ASTRB "JMP Bm_start\n"
+text ASTRB "JMP Bm_boot\n"
 make ASRC #ASTRB + #BARE + 11 + #PRG
 walk j from 0 to #ASTRB { ASRC[j] = ASTRB[j] }
 walk j from 0 to #BARE { ASRC[#ASTRB + j] = BARE[j] }
@@ -56,8 +56,10 @@ iv = 0  do b8le                        ; nothing more to clear
 iv = base + 32  do b8le                ; where the machine begins
 ; ---- 32-bit: the tables that map the first gigabyte as it is, then 64-bit mode ----
 ip = 32
-; cli; edi = 0x1000; ecx = 0xc00; eax = 0; rep stosd: the tables at home
+; cli; where Multiboot's information is, kept at 0x500 (ebx); edi = 0x1000; ecx = 0xc00; eax = 0; rep stosd: the
+; tables at home
 iv = 0xfa  do ib1
+iv = 0x89  do ib1  iv = 0x1d  do ib1  iw = 4  iv = 0x500  do b8le
 iv = 0xbf  do ib1  iw = 4  iv = 0x1000  do b8le
 iv = 0xb9  do ib1  iw = 4  iv = 0xc00  do b8le
 iv = 0x31  do ib1  iv = 0xc0  do ib1

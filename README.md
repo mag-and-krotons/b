@@ -136,8 +136,16 @@ The image is loaded as Multiboot says. Its first bytes take the machine from 32-
 (the first gigabyte mapped as it is), move the data to its place, and start the program. What B asks of the machine
 (memory, saying, the end) is answered in the image itself (`bare.s`): the machine's syscall is pointed there, so a
 program B or sa made runs unchanged. B's assembler speaks to the machine's ports (`OUTB`, `INB`), waits (`HLT`), and
-writes any machine byte (`BYTE`). `tests/hello.s` says its words on the serial line; `tests/first.sa` gives on the
-machine itself exactly what it gives under Linux.
+writes any machine byte (`BYTE`). The program's arguments are the boot command line, word by word; its files are those
+the boot loader brings (each named by its first word) and those it writes, kept in the machine's memory and passed
+out at the end on the second serial line (its name, a 0, its size in 8 bytes, its bytes).
+
+    qemu-system-x86_64 -m 1024 -kernel rem.img -append "held text rm" -initrd "held,text" \
+        -serial stdio -serial file:written -display none -device isa-debug-exit,iobase=0xf4,iosize=0x04
+
+`tests/hello.s` says its words on the serial line; `tests/first.sa` gives on the machine itself exactly what it gives
+under Linux; `copy.sa` and `rem.sa` write there exactly what they write under Linux, and `unrem.sa`, in another boot,
+makes the edited text again from that remainder.
 
 ## B checks itself
 
