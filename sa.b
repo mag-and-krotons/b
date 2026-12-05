@@ -3,6 +3,7 @@
 ; jumps are the machine's, its operations the runtime's (sart.b, compiled by B's own compiler), both assembled by B's
 ; assembler. Nothing else takes part.
 ;   sa HOME PROGRAM.sa PROGRAM        (HOME: where base.b and sart.b are)
+;   sa HOME PROGRAM.sa PROGRAM.s      the B assembly, not assembled (for boot.b: the machine itself)
 ;
 ;   SET R n          R := n (decimal, a - before it below home), put on the structure as the program is assembled
 ;   MOVE R A         R := A
@@ -621,5 +622,10 @@ walk j from 0 to nas { ASRC[j] = ASB[j] }
 walk j from 0 to #SAM { ASRC[nas + j] = SAM[j] }
 ASRC[nas + #SAM] = 10
 walk j from 0 to nout { ASRC[nas + #SAM + 1 + j] = OUTB[j] }
+; PROGRAM.s: the assembly itself
+when #SAO >= 3 and SAO[#SAO - 3] == 46 and SAO[#SAO - 2] == 115 {
+  give ASRC #ASRC to path SAO
+  end 0
+}
 use "as/run.b"
 give ELF elfn to path SAO runnable

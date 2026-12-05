@@ -720,6 +720,36 @@ text T "kl.log"  do wpath  take F1 from path PP
 text T "made differently"  do has
 when hs == 0 { say raw F1 #F1  text T "node.sa: two steps under one node and count, made differently, were not said"  do bad }
 say "the store on the assembly, as steps: a text put, put again (nothing), changed apart at two nodes (both held), made one from both (settled), taken out; nodes meeting give each other the steps each lacks; again, nothing changes; steps made from one not held, or not reading against it, not taken; two nodes given one number, said\n"
+; ==== the machine itself: no Linux under it (when QEMU is here to be the machine) ====
+text T "/usr/bin/qemu-system-x86_64"  make PP #T + 1  walk j from 0 to #T { PP[j] = T[j] }  PP[#T] = 0
+sys qm 21, @PP, 1
+when qm == 0 {
+  do sb0  text T "bin/b"  do arg_t  text T "boot.b"  do arg_t  text T "boot"  do arg_w
+  text T "o.bb"  do wpath_o  do go
+  when st != 0 { text T "boot.b did not build"  do bad }
+  do sb0  text T "boot"  do arg_w  text T "tests/hello.s"  do arg_t  text T "hello.img"  do arg_w
+  text T "o.bh"  do wpath_o  do go
+  do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "tests/first.sa"  do arg_t  text T "firstb.s"  do arg_w
+  text T "o.bf"  do wpath_o  do go
+  do sb0  text T "boot"  do arg_w  text T "firstb.s"  do arg_w  text T "first.img"  do arg_w
+  text T "o.bi"  do wpath_o  do go
+  walk bm from 0 to 2 {
+    do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+    text T "-kernel"  do arg_t
+    when bm == 0 { text T "hello.img" } else { text T "first.img" }
+    do arg_w
+    text T "-serial"  do arg_t  text T "stdio"  do arg_t  text T "-display"  do arg_t  text T "none"  do arg_t
+    text T "-no-reboot"  do arg_t  text T "-device"  do arg_t  text T "isa-debug-exit,iobase=0xf4,iosize=0x04"  do arg_t
+    when bm == 0 { text T "bare1.out" } else { text T "bare2.out" }
+    do wpath_o  do go
+  }
+  text T "bare1.out"  do wpath  take F1 from path PP
+  text T "B on the machine itself: no Linux under it"  do has
+  when hs == 0 { text T "boot.b: the machine did not say what tests/hello.s says"  do bad }
+  text T "bare2.out"  do wpath  text T "tests/first.sa.expected"  do lit_pq  do same_pq
+  when sm == 0 { text T "first.sa on the machine itself did not give what it must"  do bad }
+  say "the machine itself (QEMU, no Linux under it): boot.b's image starts it in 64-bit mode; tests/hello.s says its words on the serial line; tests/first.sa gives what it must\n"
+} else { say "the machine itself: QEMU is not here; not tried\n" }
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
 
 ; ==== 3. a store of the repository's own texts ====

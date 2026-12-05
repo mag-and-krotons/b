@@ -126,6 +126,19 @@ Each says the names it holds; what both hold is the base; each gives the other e
 against the base, the one that reached first giving first; a text is taken only if, made again, it gives the name it
 came under. Both leave in one state.
 
+## The machine itself (`boot.b`, `bare.s`)
+
+    bin/b boot.b boot && ./boot PROGRAM.s IMAGE      # B assembly into an image the machine starts, no Linux under it
+    ./sa . PROGRAM.sa PROGRAM.s                       # the structure's assembly as B assembly, for boot
+    qemu-system-x86_64 -m 1024 -kernel IMAGE -serial stdio -display none -device isa-debug-exit,iobase=0xf4,iosize=0x04
+
+The image is loaded as Multiboot says. Its first bytes take the machine from 32-bit mode without paging to 64-bit mode
+(the first gigabyte mapped as it is), move the data to its place, and start the program. What B asks of the machine
+(memory, saying, the end) is answered in the image itself (`bare.s`): the machine's syscall is pointed there, so a
+program B or sa made runs unchanged. B's assembler speaks to the machine's ports (`OUTB`, `INB`), waits (`HLT`), and
+writes any machine byte (`BYTE`). `tests/hello.s` says its words on the serial line; `tests/first.sa` gives on the
+machine itself exactly what it gives under Linux.
+
 ## B checks itself
 
 `tests/self.b`: B rebuilds itself to the same bytes; the language (every act once, names of their own, refusals, a file
