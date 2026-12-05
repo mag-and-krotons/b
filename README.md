@@ -8,6 +8,28 @@ B and build B (`bin/b`), and its programs talk to Linux directly, with no other 
     bin/b sa.b sa && ./sa . PROGRAM.sa PROGRAM      # the structure's assembly into machine code
     bin/b tests/self.b self && ./self               # B checked by itself: nothing but bin/b and this repository
 
+Needs x86-64 Linux (`bin/b` is a static x86-64 ELF); that is all for the lines above. The checks of the machine itself
+(below) also need QEMU: `sudo apt-get install qemu-system-x86` (the program is `qemu-system-x86_64`).
+
+## Checking
+
+    bin/b tests/self.b self && ./self
+
+It takes about 25 seconds and ends `B checked by itself: every check passed`, exit status 0. It looks for
+`qemu-system-x86_64` on PATH, then in /usr/bin, /usr/local/bin, /opt/homebrew/bin, /bin and
+/run/current-system/sw/bin. Without QEMU it ends `every check passed except the machine itself: QEMU is not here`, exit
+status 1: the machine checks were not made.
+
+`bin/b` is the one binary here, the seed. Its sha256 is
+
+    727d7ac6588c70bccc053ec825094c97bfa0c737587e99371182607cc167b2d8
+
+(`sha256sum bin/b`; 183,731 bytes). B built from `b.b` by `bin/b`, and built again by that, is `bin/b` again:
+
+    bin/b b.b b2 && ./b2 b.b b3 && cmp b2 bin/b && cmp b3 bin/b && echo the same bytes
+
+`tests/self.b` makes this check first.
+
 ## The language
 
 `bcc.b` says it at its top: wholes (regions of positions of 8, 16, 32 or 64 bits), positions, walks that only add,
@@ -64,7 +86,8 @@ Streams between nodes: `LISTEN` and `REACH` give a stream (to L if no one); `PAS
 with their end after them (15 where the next value's count would be), `HEAR` takes positions until their end (to L if
 the stream broke or what came is not positions); `PART` ends it. `ARG R A k` takes a program argument as positions.
 
-The kernel's programs are in `k/`. Parts written once and taken in with `USE`: `name.sa` (a text's name), `names.sa`
+The kernel's programs are in `k/`: this is the current kernel. The older one, in B itself (`hold.b`, `rem.b`, `node.b`,
+`know.b`), is kept as it is and is described after it. Parts written once and taken in with `USE`: `name.sa` (a text's name), `names.sa`
 (what a store holds, in its names' order, and the state), `remr.sa` (a remainder), `unremr.sa` (a text again from
 one). The cells are laid out once for all of them: the store from 0, what is held from 2,000,000, the chains from
 4,000,000, the buckets from 6,000,000, a text from 6,300,000 (300,000 symbols at most), the names from 6,600,000,
@@ -98,6 +121,11 @@ it was made from. A step is taken if it is not held already, what it was made fr
 against that text. `tests/liar.sa` gives a step made from one not held, a step whose remainder does not read, and one
 as it should be: only the last is taken.
 
+## The older kernel, in B (`hold.b`, `rem.b`, `node.b`)
+
+The three parts that follow are the kernel as B first held it, written in B itself. They are kept as they are and
+`tests/self.b` still checks them. The kernel in `k/` above is the current one.
+
 ## What a node holds (`hold.b`)
 
 A text is named by where each of its symbols stands on the structure: at every position the walks of 4 arriving and
@@ -112,8 +140,14 @@ remainder is the walk itself, exact). A text is read through what is held: at ea
 symbols arrive at; standing at one, one step ahead while the held text goes on as the text does; the place it goes on
 longest from is where it stands. Its remainder is the parts that stand (where, how long) and the symbols that stand
 nowhere, as they are; the text comes back from what is held and its remainder alone, and its name says it came back
-whole. On the repository's 34 texts, each against all the others: every one back whole, 218,531 symbols as 179,350
-bytes; a held text with a line in 40 changed, 47,256 symbols, as 713 bytes.
+whole. On the 24 texts `*.b cc/*.b as/*.b`, each against all the others: every one back whole, 235,173 symbols as 194,491
+bytes; `sa.b` with every 40th line from the 7th changed, 23,199 symbols, as 427 bytes:
+
+    bin/b node.b node && bin/b tests/rem.b trem && mkdir st && ./node st put *.b cc/*.b as/*.b
+    awk 'NR%40==7{print "-- changed --";next}1' sa.b > sa_edited
+    ./trem st sa_edited
+
+(`tests/self.b` does the same on all of the repository's texts, and its numbers change with them.)
 
 ## Nodes meeting (`node.b`)
 
@@ -132,6 +166,16 @@ came under. Both leave in one state.
     ./sa . PROGRAM.sa PROGRAM.s                       # the structure's assembly as B assembly, for boot
     qemu-system-x86_64 -m 1024 -kernel IMAGE -serial stdio -display none -device isa-debug-exit,iobase=0xf4,iosize=0x04
 
+QEMU's exit status is 1 when the program ends as it should (what the program writes to the port 0xf4 is how the machine
+ends: QEMU gives `(that << 1) | 1`). In what follows, `Q` is the part all the lines have in common, and `sa` and `boot`
+are built as above:
+
+    Q="qemu-system-x86_64 -m 1024 -display none -no-reboot -device isa-debug-exit,iobase=0xf4,iosize=0x04"
+    bin/b sa.b sa && bin/b boot.b boot
+    for p in put look text node; do ./sa . k/$p.sa $p.s && ./boot $p.s $p.img; done     # put.img look.img text.img node.img
+    for p in put look text node; do ./sa . k/$p.sa k$p; done                             # kput klook ktext knode, under Linux
+    bin/b tools/unpack.b unpack                      # the files a machine passes out, as files
+
 The image is loaded as Multiboot says. Its first bytes take the machine from 32-bit mode without paging to 64-bit mode
 (the first gigabyte mapped as it is), move the data to its place, and start the program. What B asks of the machine
 (memory, saying, the end) is answered in the image itself (`bare.s`): the machine's syscall is pointed there, so a
@@ -140,25 +184,34 @@ writes any machine byte (`BYTE`). The program's arguments are the boot command l
 the boot loader brings (each named by its first word) and those it writes, kept in the machine's memory and passed
 out at the end on the second serial line (its name, a 0, its size in 8 bytes, its bytes).
 
-    qemu-system-x86_64 -m 1024 -kernel rem.img -append "held text rm" -initrd "held,text" \
-        -serial stdio -serial file:written -display none -device isa-debug-exit,iobase=0xf4,iosize=0x04
+    ./sa . k/rem.sa rem.s && ./boot rem.s rem.img
+    $Q -kernel rem.img -append "held text rm" -initrd "held,text" -serial stdio -serial file:written
+    ./unpack written out_                            # out_rm: the remainder (`tools/unpack.b`)
 
 When the machine has a disk (the first IDE disk), its files are kept there across boots: one after another as the
 second serial line passes them, after 8 bytes saying how many bytes they take; read at the start (files the boot
 loader brings are kept over them) and written back at the end. A store put on one boot is looked at, and its texts
 made again, on later boots with nothing brought:
 
-    qemu-system-x86_64 ... -kernel put.img -append "store 1 x readme store" -initrd store,readme \
+    : > store && head -c 8388608 /dev/zero > disk.img          # an empty store; a disk of 8,388,608 bytes
+    $Q -kernel put.img -append "store 1 x README.md store" -initrd store,README.md -serial stdio \
         -drive file=disk.img,format=raw,if=ide,index=0
-    qemu-system-x86_64 ... -kernel look.img -append "store" -drive file=disk.img,format=raw,if=ide,index=0
+    $Q -kernel look.img -append "store" -serial stdio -drive file=disk.img,format=raw,if=ide,index=0
+    $Q -kernel text.img -append "store x xout" -serial stdio -serial file:xout.w -drive file=disk.img,format=raw,if=ide,index=0
+    ./unpack xout.w d_                               # d_xout is README.md
 
 A stream is a wire: the third serial line, to another machine (QEMU joins two machines' lines over a socket; real
 machines, a cable). Two machines running `node.sa` meet over it as two nodes meet under Linux:
 
-    qemu-system-x86_64 ... -kernel node.img -append "A listen 1 5" -initrd A -serial stdio -serial file:A.out \
-        -serial tcp:127.0.0.1:5600,server=on,wait=on
-    qemu-system-x86_64 ... -kernel node.img -append "B reach 127.0.0.1 1" -initrd B -serial stdio -serial file:B.out \
+    : > empty && ./kput empty 1 y band.b A && ./kput empty 2 z base.b B      # two stores, a step each
+    $Q -kernel node.img -append "A listen 1 5" -initrd A -serial file:A.log -serial file:A.out \
+        -serial tcp:127.0.0.1:5600,server=on,wait=on &
+    sleep 1
+    $Q -kernel node.img -append "B reach 127.0.0.1 1" -initrd B -serial file:B.log -serial file:B.out \
         -serial tcp:127.0.0.1:5600
+    wait
+    ./unpack A.out A_ && ./unpack B.out B_           # A_A and B_B: each store, as the machine wrote it back
+    ./klook A_A && ./ktext A_A z ztext               # both steps held; ztext is base.b
 
 `tests/hello.s` says its words on the serial line; `tests/first.sa` gives on the machine itself exactly what it gives
 under Linux; `copy.sa` and `rem.sa` write there exactly what they write under Linux, and `unrem.sa`, in another boot,
@@ -172,3 +225,7 @@ used again taken once, a taken whole its own); B on Linux; the structure; a stor
 same twice, an altered file not held); every text's remainder against all the others, back whole; two nodes meeting
 into one state with every text the same bytes, a text under a name it does not give never held; one node listening
 while three arrive in turn, stopping when a meeting changes nothing.
+
+## Licence
+
+MIT: see `LICENSE`.

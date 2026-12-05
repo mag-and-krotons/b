@@ -27,6 +27,9 @@ whole ENL u64
 whole END u8
 whole HS u64        ; names held (to count them once)
 whole STP u8        ; the store's directory as a path piece
+whole QP u8         ; where QEMU is: a path ending in a 0 byte
+whole EV u8         ; this program's environment
+whole CD u8         ; the places to look for QEMU, one after another, each ending in a :
 whole DIG u8
 whole F4 u8
 whole FLT u8        ; the repository's texts: their paths
@@ -436,6 +439,66 @@ act same_dirs {  ; sm: every text in WK/<STP> is in WK/<F4>, the same bytes, and
   }
 }
 
+act arg_q {  ; an argument: QEMU's path (QP without its 0)
+  shares nsb
+  walk j from 0 to #QP - 1 { SB[nsb + j] = QP[j] }
+  nsb += #QP - 1
+  do sbz
+}
+act find_qemu {  ; qfound: 1 if qemu-system-x86_64 is on PATH (read from the environment this program runs in) or in the
+  ; usual places; QP its path
+  shares qfound
+  local qfd qn qi qs qe qk qok
+  qfound = 0
+  make EV 65536
+  text T "/proc/self/environ"  do lit_pq
+  sys qfd 2, @PQ, 0
+  qn = 0
+  when qfd < 1000 {
+    sys qn 0, qfd, @EV, 65536
+    sys qk 3, qfd
+  }
+  when qn > 65536 { qn = 0 }
+  qs = 0
+  qe = 0
+  qi = 0
+  walk {
+    close when qi >= qn
+    qs = qi
+    walk { close when qi >= qn  close when EV[qi] == 0  qi += 1 }
+    when qi - qs >= 5 and EV[qs] == 80 and EV[qs + 1] == 65 and EV[qs + 2] == 84 and EV[qs + 3] == 72 and EV[qs + 4] == 61 {
+      qe = qi
+      close
+    }
+    qi += 1
+    qs = qi
+    qe = 0
+  }
+  text T ":/usr/bin:/usr/local/bin:/opt/homebrew/bin:/bin:/run/current-system/sw/bin:"
+  make CD 65536 + #T + 1
+  qk = 0
+  when qe > qs + 5 {
+    walk j from qs + 5 to qe { CD[j - qs - 5] = EV[j] }
+    qk = qe - qs - 5
+  }
+  walk j from 0 to #T { CD[qk + j] = T[j] }
+  qk += #T
+  qs = 0
+  walk qi from 0 to qk {
+    when CD[qi] == 58 {
+      when qi > qs {
+        text T "/qemu-system-x86_64"
+        make QP qi - qs + #T + 1
+        walk j from 0 to qi - qs { QP[j] = CD[qs + j] }
+        walk j from 0 to #T { QP[qi - qs + j] = T[j] }
+        QP[qi - qs + #T] = 0
+        sys qok 21, @QP, 1
+        when qok == 0 { qfound = 1  close }
+      }
+      qs = qi + 1
+    }
+  }
+}
 act qrun {  ; the image WK/T booted in QEMU: what boot loader gives it already in SB's last arguments is added by the
   ; caller; here the machine's parts; serial out to WK/qo1, the second serial line to WK/qo2
   shares nsb
@@ -484,6 +547,7 @@ walk j from 0 to 27 { PP[j] = WK[j] }
 PP[27] = 0
 dir path PP
 port = 20000 + ((F1[0] << 8) | F1[1]) % 20000
+noq = 0
 
 ; ==== 1. B rebuilds itself ====
 do sb0  text T "bin/b"  do arg_t  text T "b.b"  do arg_t  text T "b1"  do arg_w
@@ -755,8 +819,9 @@ text T "made differently"  do has
 when hs == 0 { say raw F1 #F1  text T "node.sa: two steps under one node and count, made differently, were not said"  do bad }
 say "the store on the assembly, as steps: a text put, put again (nothing), changed apart at two nodes (both held), made one from both (settled), taken out; nodes meeting give each other the steps each lacks; again, nothing changes; steps made from one not held, or not reading against it, not taken; two nodes given one number, said\n"
 ; ==== the machine itself: no Linux under it (when QEMU is here to be the machine) ====
-text T "/usr/bin/qemu-system-x86_64"  make PP #T + 1  walk j from 0 to #T { PP[j] = T[j] }  PP[#T] = 0
-sys qm 21, @PP, 1
+do find_qemu
+qm = 1
+when qfound == 1 { qm = 0 }
 when qm == 0 {
   do sb0  text T "bin/b"  do arg_t  text T "boot.b"  do arg_t  text T "boot"  do arg_w
   text T "o.bb"  do wpath_o  do go
@@ -768,7 +833,7 @@ when qm == 0 {
   do sb0  text T "boot"  do arg_w  text T "firstb.s"  do arg_w  text T "first.img"  do arg_w
   text T "o.bi"  do wpath_o  do go
   walk bm from 0 to 2 {
-    do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+    do sb0  do arg_q  text T "-m"  do arg_t  text T "1024"  do arg_t
     text T "-kernel"  do arg_t
     when bm == 0 { text T "hello.img" } else { text T "first.img" }
     do arg_w
@@ -794,7 +859,7 @@ when qm == 0 {
     do arg_w  text T "o.bq"  do wpath_o  do go
   }
   ; copy: README.md in, turned around out
-  do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+  do sb0  do arg_q  text T "-m"  do arg_t  text T "1024"  do arg_t
   text T "-kernel"  do arg_t  text T "copy.img"  do arg_w
   text T "-append"  do arg_t  text T "README.md turned"  do arg_t
   text T "-initrd"  do arg_t  text T "README.md"  do arg_t
@@ -804,7 +869,7 @@ when qm == 0 {
   text T "turnedb"  do wpath  text T "turnedl"  do wpath_q  do same_pq
   when qok == 0 or sm == 0 { text T "copy.sa on the machine itself did not write what it writes under Linux"  do bad }
   ; rem: sa.b held, sa_edited the text
-  do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+  do sb0  do arg_q  text T "-m"  do arg_t  text T "1024"  do arg_t
   text T "-kernel"  do arg_t  text T "rem.img"  do arg_w
   text T "-append"  do arg_t  text T "sa.b "  do sbt  do sbw  text T "sa_edited rmb"  do sbt  do sbz
   text T "-initrd"  do arg_t  text T "sa.b,"  do sbt  do sbw  text T "sa_edited"  do sbt  do sbz
@@ -816,7 +881,7 @@ when qm == 0 {
   text T "rmb"  do wpath  text T "rml"  do wpath_q  do same_pq
   when k1 == 0 or sm == 0 { text T "rem.sa on the machine itself did not make the remainder it makes under Linux"  do bad }
   ; unrem: sa.b held, that remainder: the edited text again
-  do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+  do sb0  do arg_q  text T "-m"  do arg_t  text T "1024"  do arg_t
   text T "-kernel"  do arg_t  text T "unrem.img"  do arg_w
   text T "-append"  do arg_t  text T "sa.b "  do sbt  do sbw  text T "rmb backb"  do sbt  do sbz
   text T "-initrd"  do arg_t  text T "sa.b,"  do sbt  do sbw  text T "rmb"  do sbt  do sbz
@@ -833,7 +898,7 @@ when qm == 0 {
   do sb0  text T "kput"  do arg_w  text T "empty0"  do arg_w  text T "2"  do arg_t  text T "z"  do arg_t
   text T "base.b"  do arg_t  text T "wb"  do arg_w  text T "o.w2"  do wpath_o  do go
   ; A listens: the wire waits for B
-  do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+  do sb0  do arg_q  text T "-m"  do arg_t  text T "1024"  do arg_t
   text T "-kernel"  do arg_t  text T "node.img"  do arg_w
   text T "-append"  do arg_t  do sbw  text T "wa listen 1 5"  do sbt  do sbz
   text T "-initrd"  do arg_t  text T "wa"  do arg_w
@@ -846,7 +911,7 @@ when qm == 0 {
   text T "qa.log"  do wpath_o  do to_cm
   start lid from CM to path PO
   pause 1000
-  do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+  do sb0  do arg_q  text T "-m"  do arg_t  text T "1024"  do arg_t
   text T "-kernel"  do arg_t  text T "node.img"  do arg_w
   text T "-append"  do arg_t  do sbw  text T "wb reach 127.0.0.1 1"  do sbt  do sbz
   text T "-initrd"  do arg_t  text T "wb"  do arg_w
@@ -892,7 +957,7 @@ when qm == 0 {
   make F2 0
   text T "dstore"  do wpath  give F2 0 to path PP
   walk db from 0 to 3 {
-    do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+    do sb0  do arg_q  text T "-m"  do arg_t  text T "1024"  do arg_t
     text T "-kernel"  do arg_t
     when db == 0 { text T "put.img" } else when db == 1 { text T "look.img" } else { text T "text.img" }
     do arg_w
@@ -912,7 +977,7 @@ when qm == 0 {
   text T "xd"  do wpath  text T "README.md"  do lit_pq  do same_pq
   when k1 == 0 or qok == 0 or sm == 0 { say raw F1 #F1  text T "the machine's disk did not keep its store across boots"  do bad }
   say "the machine itself (QEMU, no Linux under it): boot.b's image starts it in 64-bit mode; tests/hello.s says its words on the serial line; tests/first.sa gives what it must; files the boot loader brings read, files written passed out: copy.sa and rem.sa write what they write under Linux, unrem.sa makes the edited text again; two machines meet over a wire (node.sa), each given the steps it lacked, whole; a store kept on the machine's own disk across boots\n"
-} else { say "the machine itself: QEMU is not here; not tried\n" }
+} else { say "the machine itself: QEMU (qemu-system-x86_64) is not on PATH or in the usual places; not tried\n"  noq = 1 }
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
 
 ; ==== 3. a store of the repository's own texts ====
@@ -1028,4 +1093,8 @@ say "one node listening met four arrivals in turn, stopped when a meeting change
 ; ==== the work, gone ====
 do sb0  do sbw  nsb -= 1  do to_pp
 do clear_dir
+when noq == 1 {
+  say "every check passed except the machine itself: QEMU is not here (install qemu-system-x86 and run again)\n"
+  end 1
+}
 say "B checked by itself: every check passed\n"
