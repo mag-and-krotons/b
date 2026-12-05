@@ -247,6 +247,48 @@ same twice, an altered file not held); every text's remainder against all the ot
 into one state with every text the same bytes, a text under a name it does not give never held; one node listening
 while three arrive in turn, stopping when a meeting changes nothing.
 
+## The boy who knew infinity
+
+Srinivasa Ramanujan wrote 1 + 2 + 3 + ⋯ = −1/12. B reads that sum with the one act: the terms (or the partial
+sums) are the text; the held part is what stands (the area under a cutoff); what does not stand there is the
+remainder.
+
+A sharp cut, the text S(N) = 1 + ⋯ + N against N²/2, leaves N/2: the half-step of a one-sided cut. The constant
+is hidden: the origin gives −1/12, the cut end gives +1/12, and they cancel. Against N²/2 + N/2 the remainder is 0.
+
+A smooth cut leaves the origin's constant alone. For f(x) = (1 − x)^k, k ≥ 2, the remainder is −1/12 at every N,
+with only a term in 1/N² changing (for k = 2 that term is 0, and the remainder is exactly −1/12). A cut that still
+has a kink at the end, (1 − x), leaves −1/6: both ends contribute. Moving the terms to n + a leaves −B₂(a)/2,
+with B₂(a) = a² − a + 1/6: a = 0 gives −1/12, a = 1/2 gives 1/24.
+
+The Bernoulli numbers come from the sum of C(m+1, j) B_j for j ≤ m being 0, with B₀ = 1: B₁ = −1/2, B₂ = 1/6. The
+origin's constant is −B₂/2! · g'(0) = −1/12, for g(x) = x.
+
+Through the mirror s ↔ 1 − s,
+
+    ζ(s) = 2^s π^{s−1} sin(π s / 2) Γ(1 − s) ζ(1 − s)
+
+at s = −1, with ζ(2) = π²/6: ζ(−1) = 2⁻¹ · π⁻² · sin(−π/2) · Γ(2) · ζ(2) = −1/12. The π² from ζ(2) cancels
+against π^{s−1} = π⁻². sin(−π/2) is taken from the band: ζ⁹ = −ζ³, a quarter turn back, so sin(−π/2) = −1. ζ⁶ is
+the π phase shift, (−1, 0, 0, 0). π itself is not a value in B; it is carried as a power, and only the
+cancellation of those powers is computed.
+
+    bin/b examples/ramanujan.b ramanujan && ./ramanujan
+
+    N 10  text S(N) 55  remainder against N^2/2: 5  against N^2/2 + N/2: 0
+    k 2  N 10  remainder -1/12   (remainder + 1/12) * N^2 = 0
+    k 2  N 100  remainder -1/12   (remainder + 1/12) * N^2 = 0
+    k 2  N 500  remainder -1/12   (remainder + 1/12) * N^2 = 0
+      B_2 = 1/6
+      the constant at the origin, -B_2/2! * g'(0) with g(x) = x, g'(0) = 1: -1/12
+      zeta(-1) = 2^-1 * pi^-2 * (-1) * Gamma(2) * zeta(2) = -1/12 pi^0
+
+The exponential, Gaussian and bump cuts (e^{−n/N}, e^{−(n/N)²}, and a smooth bump that is zero past the cut) were
+run outside B, because B holds whole numbers and their fractions: each leaves the same constant −1/12, with only
+a term in 1/N² changing. `examples/ramanujan.expected` is what the program itself gives.
+
+The boy was right. For Srinivasa Ramanujan, who knew infinity, from his countryman, Abhijit Singh.
+
 ## Licence
 
 MIT: see `LICENSE`.

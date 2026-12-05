@@ -1,0 +1,84 @@
+== 1. the sharp cut: the text is the partial sums, the held part is the area
+each term n against its own strip of area, (n^2 - (n-1)^2)/2:
+  term 1 leaves 1/2
+  term 2 leaves 1/2
+  term 3 leaves 1/2
+  term 4 leaves 1/2
+  term 5 leaves 1/2
+N 10  text S(N) 55  remainder against N^2/2: 5  against N^2/2 + N/2: 0
+    held (N + 1/4)^2/2 leaves 79/32   its constant -1/32
+    held (N + 2/4)^2/2 leaves -1/8   its constant -1/8
+    held (N + 3/4)^2/2 leaves -89/32   its constant -9/32
+    held (N + 4/4)^2/2 leaves -11/2   its constant -1/2
+N 100  text S(N) 5050  remainder against N^2/2: 50  against N^2/2 + N/2: 0
+    held (N + 1/4)^2/2 leaves 799/32   its constant -1/32
+    held (N + 2/4)^2/2 leaves -1/8   its constant -1/8
+    held (N + 3/4)^2/2 leaves -809/32   its constant -9/32
+    held (N + 4/4)^2/2 leaves -101/2   its constant -1/2
+N 1000  text S(N) 500500  remainder against N^2/2: 500  against N^2/2 + N/2: 0
+    held (N + 1/4)^2/2 leaves 7999/32   its constant -1/32
+    held (N + 2/4)^2/2 leaves -1/8   its constant -1/8
+    held (N + 3/4)^2/2 leaves -8009/32   its constant -9/32
+    held (N + 4/4)^2/2 leaves -1001/2   its constant -1/2
+N 1000000  text S(N) 500000500000  remainder against N^2/2: 500000  against N^2/2 + N/2: 0
+    held (N + 1/4)^2/2 leaves 7999999/32   its constant -1/32
+    held (N + 2/4)^2/2 leaves -1/8   its constant -1/8
+    held (N + 3/4)^2/2 leaves -8000009/32   its constant -9/32
+    held (N + 4/4)^2/2 leaves -1000001/2   its constant -1/2
+
+== 2. smooth cuts f(x) = (1 - x)^k: the text is the sum of n f(n/N), the held part N^2 * (integral of x f) = N^2/((k+1)(k+2))
+k 1  N 10  remainder -1/6   (remainder + 1/12) * N^2 = -25/3
+k 1  N 100  remainder -1/6   (remainder + 1/12) * N^2 = -2500/3
+k 1  N 500  remainder -1/6   (remainder + 1/12) * N^2 = -62500/3
+k 2  N 10  remainder -1/12   (remainder + 1/12) * N^2 = 0
+k 2  N 100  remainder -1/12   (remainder + 1/12) * N^2 = 0
+k 2  N 500  remainder -1/12   (remainder + 1/12) * N^2 = 0
+k 3  N 10  remainder -83/1000   (remainder + 1/12) * N^2 = 1/30
+k 3  N 100  remainder -8333/100000   (remainder + 1/12) * N^2 = 1/30
+k 3  N 500  remainder -208333/2500000   (remainder + 1/12) * N^2 = 1/30
+k 4  N 10  remainder -497/6000   (remainder + 1/12) * N^2 = 1/20
+k 4  N 100  remainder -49997/600000   (remainder + 1/12) * N^2 = 1/20
+k 4  N 500  remainder -1249997/15000000   (remainder + 1/12) * N^2 = 1/20
+k 6  N 10  remainder -4597/56000   (remainder + 1/12) * N^2 = 209/1680
+k 6  N 100  remainder -46659667/560000000   (remainder + 1/12) * N^2 = 20999/168000
+k 6  N 500  remainder -29166491667/350000000000   (remainder + 1/12) * N^2 = 524999/4200000
+
+== 2b. the same cut, its held part shifted: N -> N + 1/2 in the held N^2/((k+1)(k+2))
+k 2  N 100  remainder -135/16
+k 3  N 100  remainder -509583/100000
+k 4  N 100  remainder -684999/200000
+
+== 2c. the text's positions shifted by 1/2: the sum of (n + 1/2) f((n + 1/2)/N), held part unchanged
+k 2  N 10  remainder 1/24   (remainder - 1/24) * N^2 = 0
+k 2  N 100  remainder 1/24   (remainder - 1/24) * N^2 = 0
+k 2  N 500  remainder 1/24   (remainder - 1/24) * N^2 = 0
+k 3  N 10  remainder 331/8000   (remainder - 1/24) * N^2 = -7/240
+k 3  N 100  remainder 33331/800000   (remainder - 1/24) * N^2 = -7/240
+k 3  N 500  remainder 833331/20000000   (remainder - 1/24) * N^2 = -7/240
+k 4  N 10  remainder 1979/48000   (remainder - 1/24) * N^2 = -7/160
+k 4  N 100  remainder 199979/4800000   (remainder - 1/24) * N^2 = -7/160
+k 4  N 500  remainder 4999979/120000000   (remainder - 1/24) * N^2 = -7/160
+
+== 3. the step correction: Bernoulli numbers from sum_{j<=m} C(m+1, j) B_j = 0, B_0 = 1
+  B_1 = -1/2
+  B_2 = 1/6
+  B_3 = 0
+  B_4 = -1/30
+  B_5 = 0
+  B_6 = 1/42
+  B_7 = 0
+  B_8 = -1/30
+  the constant at the origin, -B_2/2! * g'(0) with g(x) = x, g'(0) = 1: -1/12
+  the same at a sharp cut N, +B_2/2! * g'(N), g'(N) = 1: 1/12
+  sharp: N^2/2 + g(N)/2 + (1/12)(g'(N) - g'(0)) = N^2/2 + N/2 + 0
+  shift a = 0/4: -B_2(a)/2 = -1/12
+  shift a = 1/4: -B_2(a)/2 = 1/96
+  shift a = 2/4: -B_2(a)/2 = 1/24
+  shift a = 3/4: -B_2(a)/2 = 1/96
+  shift a = 4/4: -B_2(a)/2 = -1/12
+
+== 4. the mirror s <-> 1 - s: zeta(s) = 2^s pi^(s-1) sin(pi s / 2) Gamma(1 - s) zeta(1 - s), at s = -1
+  zeta^9 on the band (over 1, z, z^2, z^3): (0 0 0 -1)  = -z^3, and z^3 is the quarter turn i, so sin(-pi/2) = -1
+  zeta^6 (the pi phase shift): (-1 0 0 0)
+  zeta(2) = 1/6 pi^2
+  zeta(-1) = 2^-1 * pi^-2 * (-1) * Gamma(2) * zeta(2) = -1/12 pi^0
