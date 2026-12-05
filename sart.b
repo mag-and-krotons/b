@@ -174,7 +174,7 @@ act sa_mem_start {  ; the byte walk, and a memory of cells
   local c
   make BV 256
   make VBY 4096
-  make MEM 8388608
+  make MEM 11534336
   sa_cells = #MEM
   make SIN 65536
   na = 0

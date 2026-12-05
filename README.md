@@ -70,11 +70,14 @@ one). The cells are laid out once for all of them: the store from 0, what is hel
 4,000,000, the buckets from 6,000,000, a text from 6,300,000 (300,000 symbols at most), the names from 6,600,000,
 what is worked from 7,100,000, what passes on a stream from 7,200,000.
 
-A text's remainder on the assembly (`k/rem.sa`, `k/unrem.sa`): every place in a held text reached by its 4
-arriving symbols walked with `TURN`, the key closed at 5 bands its bucket; a text read through it, one step ahead while
-the held text goes on as it does; the parts that stand and the symbols that stand nowhere, kept as a file of positions;
-the text made again from the held text and that alone. `sa.b` with a line in 40 changed, 14,689 symbols: 232
-positions, back whole.
+A text's remainder on the assembly (`k/rem.sa`, `k/unrem.sa`, `k/remr.sa`), as the structure reads a text
+(`band.b`, `closure.b`, `ask.b`): around each position the 4 symbols arriving and the 4 leaving, half a lap away; a walk
+of 4 is its stretch exactly, so two walks close at one place exactly where the 4 on each side are the same. Every
+place in what is held stands where its walks close (the first stays); each position of the text is read where its
+walks close, at one place or nowhere: nothing is searched. From where it closes the positions stand one after another
+while what is held goes on as the text does: a part. What stands nowhere is given as it is. The text is made again
+from what is held and the remainder alone. Where a walk stands in the cells is its coordinates laid band upon band, two
+bands each, closed at the cells' room (12^6): a choice the room makes, not the structure.
 
 The store on the assembly (`k/put.sa`, `k/look.sa`, `k/name.sa`): one file of positions, each text its name (its
 lowest 8 bands, then the rest), its length, its symbols. A text's name (`k/name.sa`): from its length, each symbol

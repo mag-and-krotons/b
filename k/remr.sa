@@ -1,40 +1,47 @@
-; remr: a text's remainder against what is held, written once (used by rem.sa and node.sa).
-; Every place in the held text is reached by the 4 symbols arriving there: walked on the structure (TURN), their
-; remainder is the walk itself, and closed at 5 bands it is the place's bucket (places sharing a bucket are chained).
-; The text is read through the held text: at each position, the places its last 4 symbols arrive at (at most 144 of
-; them, the latest first); standing at one, one step ahead while the held text goes on as the text does; the place it
-; goes on longest from is where it stands. A part (from a lap on: 12 symbols) is kept as its place + 1 and its length;
-; what stands nowhere, as its count and its symbols; 0 at the end.
-; The cells (the kernel's, as k/ lays them out): what is held from 2000000 (how many: cell 7100010), the chains from
-; 4000000, the buckets from 6000000 (12^5 of them), the text from 6300000 (how many: 7100011), the remainder from
-; 7200002 (how many: 7100001), and what is being worked from 7100000 (lit, out, best, bestq, c, tries).
-;   DO index     the held text's places, by their 4 arriving symbols
+; remr: a text's remainder against what is held, as the structure reads a text (band.b, closure.b, ask.b), written
+; once (used by rem.sa and node.sa).
+; Around each position two walks: the 4 symbols arriving, the d-th turned by zeta^d, and the 4 leaving, taken half a lap
+; away. For a walk of 4 the remainder is the stretch itself, exact (zeta^4 = zeta^2 - 1: the arriving walk is
+; (-a4, a1, a2 + a4, a3)), so two walks close at the same place exactly where the 4 symbols on each side are the same.
+; Every place in what is held stands where its walks close; where two places would stand at once, the first stays.
+; Each position of the text is read where its walks close: at one place, or nowhere. Nothing is searched: one walk
+; closing or not. Where it closes, the 4 symbols on either side stand there too; from there the positions stand one
+; after another while what is held goes on as the text does: a part (its place + 1, its length), given when it is longer
+; than the two values it costs. What stands nowhere is given as it is: its count, its symbols; 0 at the end.
+; Where a walk stands in the cells: its coordinates a1, a2 + a4, a3 laid band upon band, two bands each (a lap of laps),
+; closed at 6 bands: the room the cells have (12^6 of them, from 8400000).
+; The cells: what is held from 2000000 (how many: 7100010), the text from 6300000 (how many: 7100011), the remainder
+; from 7200002 (how many: 7100001), what is being worked from 7100000 (lit, out, a part's length, how many taken back, its place).
+;   DO index     every place in what is held, standing where its walks close
 ;   DO remake    the text's remainder
 
-index:  SET R4 6000000
-        SET R5 248832
+index:  SET R4 8400000
+        SET R5 2985984
         ADD R5 R5 R4
         SET R6 0
 iclear: STORE R6 R4
         WALK R4 R5 iclear
         SET R4 7100010
         LOAD R2 R4
+        SET R6 5
+        BEFORE R2 R6 idone     ; fewer than 9 symbols: no place has both walks
+        TAKE R12 R2 R6         ; the last place with 4 after it, and one
+        STEP R12
         SET R0 4
-        BEFORE R0 R2 iplace
-        BACK
+        BEFORE R0 R12 iplace
+idone:  BACK
 iplace: SET R10 2000000
         MOVE R11 R0
-        DO key
-        SET R4 6000000
+        DO stand
+        SET R4 8400000
         ADD R4 R4 R3
-        LOAD R5 R4             ; the bucket's latest place + 1
-        SET R6 4000000
-        ADD R6 R6 R0
-        STORE R5 R6            ; chained before this one
-        MOVE R5 R0
+        LOAD R5 R4
+        HOME R5 ifirst
+        JUMP inext             ; a place stands there already: the first stays
+ifirst: MOVE R5 R0
         STEP R5
-        STORE R5 R4            ; this place is the latest
-        WALK R0 R2 iplace
+        STORE R5 R4
+inext:  WALK R0 R12 iplace
         BACK
 
 remake: SET R4 7100010
@@ -48,70 +55,65 @@ remake: SET R4 7100010
         STORE R3 R4            ; out: how many positions written
         SET R0 0
         HOME R1 rlast
-rpos:   SET R3 0
-        SET R4 7100002
-        STORE R3 R4            ; best: 0
+rpos:   SET R3 4
+        BEFORE R0 R3 rnone     ; fewer than 4 before it: no walk arrives
         SET R3 4
-        BEFORE R0 R3 rchosen   ; fewer than 4 before it: nothing arrives
-        SET R10 6300000
+        ADD R3 R0 R3
+        BEFORE R3 R1 rread     ; 4 after it: both walks
+        JUMP rnone
+rread:  SET R10 6300000
         MOVE R11 R0
-        DO key
-        SET R4 6000000
+        DO stand
+        SET R4 8400000
         ADD R4 R4 R3
         LOAD R5 R4
-        SET R4 7100004
-        STORE R5 R4            ; c: the latest place + 1
-        SET R3 0
-        SET R4 7100005
-        STORE R3 R4            ; tries: 0
-rchain: SET R4 7100004
-        LOAD R5 R4
-        HOME R5 rchosen        ; no place left
-        SET R4 7100005
-        LOAD R6 R4
-        SET R7 144
-        SAME R6 R7 rchosen     ; a lap of laps tried
-        STEP R6
-        STORE R6 R4
+        HOME R5 rnone          ; its walks close nowhere
         SET R6 1
         TAKE R5 R5 R6          ; q: the place
-        ; one step ahead while the held text goes on as the text does
-        SET R6 0               ; len
-rahead: ADD R7 R0 R6
-        SAME R7 R1 raheadd     ; the text's end
-        ADD R8 R5 R6
-        SAME R8 R2 raheadd     ; the held text's end
-        SET R9 2000000
-        ADD R9 R9 R8
-        LOAD R9 R9
-        SET R3 6300000
-        ADD R3 R3 R7
-        LOAD R3 R3
-        SAME R9 R3 rsame
-        JUMP raheadd
-rsame:  STEP R6
-        JUMP rahead
-raheadd:
-        SET R4 7100002
+        ; do they close there: the 4 on either side the same
+        SET R6 1
+        SET R7 5
+rwalk:  TAKE R8 R0 R6
+        TAKE R9 R5 R6
+        DO same2
+        HOME R3 rnone
+        ADD R8 R0 R6
+        ADD R9 R5 R6
+        DO same2
+        HOME R3 rnone
+        WALK R6 R7 rwalk
+        ; the 4 arriving stand one after another with it: the part begins up to 4 before, not before lit
+        SET R4 7100000
         LOAD R7 R4
-        BEFORE R7 R6 rlonger
-        JUMP rnextc
-rlonger: STORE R6 R4           ; best: len
-        SET R4 7100003
-        STORE R5 R4            ; bestq: q
-rnextc: SET R6 4000000
-        ADD R6 R6 R5
-        LOAD R5 R6             ; the place before it in the bucket
+        SET R6 0
+        SET R8 4
+rback:  SAME R6 R8 rfrom
+        SAME R0 R7 rfrom
+        SET R9 1
+        TAKE R0 R0 R9
+        TAKE R5 R5 R9
+        STEP R6
+        JUMP rback
+        ; on while what is held goes on as the text does
+rfrom:  SET R4 7100003
+        STORE R6 R4            ; how many taken back
+        SET R6 0
+ron:    ADD R8 R0 R6
+        SAME R8 R1 rpart
+        ADD R9 R5 R6
+        SAME R9 R2 rpart
+        DO same2
+        HOME R3 rpart
+        STEP R6
+        JUMP ron
+rpart:  SET R7 3
+        BEFORE R6 R7 rshort    ; no longer than the two values a part costs
+        SET R4 7100002
+        STORE R6 R4            ; its length
         SET R4 7100004
-        STORE R5 R4
-        JUMP rchain
-rchosen: SET R4 7100002
-        LOAD R6 R4
-        SET R7 12
-        BEFORE R6 R7 rnopart
-        ; a part: what stood nowhere before it, then its place + 1 and its length
+        STORE R5 R4            ; its place
         DO flush
-        SET R4 7100003
+        SET R4 7100004
         LOAD R3 R4
         STEP R3
         DO put
@@ -122,61 +124,49 @@ rchosen: SET R4 7100002
         SET R4 7100000
         STORE R0 R4            ; lit: from here
         JUMP rposn
-rnopart: STEP R0
+rshort: ; not a part: on from where it was read
+        SET R4 7100003
+        LOAD R6 R4
+        ADD R0 R0 R6
+rnone:  STEP R0
 rposn:  BEFORE R0 R1 rpos
 rlast:  DO flush
         SET R3 0
         DO put
         BACK
 
-; ---- R3 := the bucket of the 4 symbols arriving at R11 in the text at R10 (R3 .. R9, R12 .. R15 used) ----
-key:    SET R4 0
-        SET R5 0
-        SET R6 0
-        SET R7 0
-        SET R12 1
-        SET R13 0
-        SET R14 0
-        SET R15 0
-        MOVE R8 R11
+; ---- R3 := where the walk arriving at R11 in the text at R10 stands in the cells: a1 + 144 (a2 + a4) + 144^2 a3,
+; closed at 6 bands (R3 .. R9 used) ----
+stand:  ADD R4 R10 R11
         SET R9 1
-        ; zeta^1 .. zeta^4: the symbols one, two, three, four before
-        TURN R12
-        TAKE R8 R8 R9
-        DO arrive
-        TURN R12
-        TAKE R8 R8 R9
-        DO arrive
-        TURN R12
-        TAKE R8 R8 R9
-        DO arrive
-        TURN R12
-        TAKE R8 R8 R9
-        DO arrive
-        ; the four coordinates, one value: (z0 + 256), z1, z2, z3, each times a lap of laps of laps and one (1729)
-        SET R9 256
-        ADD R4 R4 R9
-        SET R9 1729
-        TIMES R3 R4 R9
-        ADD R3 R3 R5
-        TIMES R3 R3 R9
+        TAKE R4 R4 R9
+        LOAD R5 R4             ; a1
+        TAKE R4 R4 R9
+        LOAD R6 R4             ; a2
+        TAKE R4 R4 R9
+        LOAD R7 R4             ; a3
+        TAKE R4 R4 R9
+        LOAD R8 R4             ; a4
+        ADD R6 R6 R8           ; a2 + a4
+        SET R9 144
+        TIMES R3 R7 R9
         ADD R3 R3 R6
         TIMES R3 R3 R9
-        ADD R3 R3 R7
-        BANDS R3 5
+        ADD R3 R3 R5
+        BANDS R3 6
         BACK
-; the symbol at R10 + R8, turned by the twist R12 .. R15, added to R4 .. R7
-arrive: ADD R3 R10 R8
-        LOAD R3 R3
-        TIMES R9 R3 R12
+
+; ---- R3 := 1 if the text's symbol at R8 and the held one at R9 are the same, else home (R3, R4 used) ----
+same2:  SET R4 6300000
+        ADD R4 R4 R8
+        LOAD R3 R4
+        SET R4 2000000
         ADD R4 R4 R9
-        TIMES R9 R3 R13
-        ADD R5 R5 R9
-        TIMES R9 R3 R14
-        ADD R6 R6 R9
-        TIMES R9 R3 R15
-        ADD R7 R7 R9
-        SET R9 1
+        LOAD R4 R4
+        SAME R3 R4 s2yes
+        SET R3 0
+        BACK
+s2yes:  SET R3 1
         BACK
 
 ; ---- what stood nowhere, from lit to the position R0: its count, then its symbols (R3 .. R8 used) ----
