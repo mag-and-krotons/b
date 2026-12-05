@@ -10,8 +10,9 @@
 ;                  on; taking it out is a change: to nothing); under a name, the one stepped further stands;
 ;                  stepped as far and different: both kept
 ;   5 made from    the name the text came with; each text knows what it was made from (a change: from the text it
-;                  changed; taking out: a nothing made from it); under a name, a text stands over those it was made
-;                  from, and over what they were made from; texts neither made from the other: both kept
+;                  changed; taking out: a nothing made from it; one made from two: from both); under a name, a text
+;                  stands over those it was made from, and over what they were made from; texts neither made from the
+;                  other: both kept
 ; What is looked at, after the meetings:
 ;   same       the nodes hold the same
 ;   lost       texts made (put or changed into) that no node holds, and that no node changed or took out itself
@@ -37,6 +38,8 @@ whole KT u64
 whole KS u64
 whole KC u64
 whole FROM u64      ; per text: the text it was made from (0: put, from nothing before it)
+whole FROM2 u64     ; and the second, when it was made from two (0: none)
+whole STK u64       ; texts still to be looked through
 
 act add {  ; node ak holds text at under name an, stepped as
   shares ak an as at
@@ -125,12 +128,44 @@ act offer {  ; what node gf held when the meeting began, given to node gt as the
     }
   }
 }
-act made_from {  ; mf: 1 if text x0 is among what y0 was made from (its maker, its maker's maker, ...)
+act made_from {  ; mf: 1 if text x0 is among what y0 was made from (its makers, their makers, ...)
   shares mf x0 y0
-  local c
+  local c ns
   mf = 0
-  c = FROM[y0]
-  walk { close when c == 0  when c == x0 { mf = 1  close }  c = FROM[c] }
+  ns = 0
+  when FROM[y0] != 0 { STK[ns] = FROM[y0]  ns += 1 }
+  when FROM2[y0] != 0 { STK[ns] = FROM2[y0]  ns += 1 }
+  walk {
+    close when ns == 0
+    ns -= 1
+    c = STK[ns]
+    when c == x0 { mf = 1  close }
+    when FROM[c] != 0 { STK[ns] = FROM[c]  ns += 1 }
+    when FROM2[c] != 0 { STK[ns] = FROM2[c]  ns += 1 }
+  }
+}
+act from_two {  ; at node ek, under name 1, the texts ea and eb become one text et made from both (et 0: taken out)
+  shares ak an as at dq ea eb ek et nm no
+  local q
+  when et == 0 { et = 50 + no }
+  FROM[et] = ea
+  FROM2[et] = eb
+  ; both taken out of the node, the one made from them put in
+  walk e from 0 to 2 {
+    dq = 99
+    walk i from 0 to NC[ek] {
+      q = 16 * ek + i
+      when NN[q] == 1 and ((e == 0 and NT[q] == ea) or (e == 1 and NT[q] == eb)) { dq = i }
+    }
+    when dq != 99 {
+      OUT[2 * no] = ek
+      OUT[2 * no + 1] = NT[16 * ek + dq]
+      no += 1
+      ak = ek  do drop_at
+    }
+  }
+  ak = ek  an = 1  at = et  as = 0  do add
+  when et < 50 { MT[nm] = et  nm += 1 }
 }
 act meeting {  ; nodes ma and mb meet
   shares gf gt ma mb
@@ -300,7 +335,9 @@ make KT 64
 make KS 64
 make KC 4
 make FROM 128
-walk sc from 0 to 16 {
+make FROM2 128
+make STK 256
+walk sc from 0 to 22 {
   when sc == 0 { say "1. different texts, different names: A (a: t1), B (b: t2); A meets B\n" }
   when sc == 1 { say "2. the same text, the same name: A, B (a: t1); A meets B\n" }
   when sc == 2 { say "3. the same text, two names: A (a: t1), B (b: t1); A meets B\n" }
@@ -317,13 +354,20 @@ walk sc from 0 to 16 {
   when sc == 13 { say "14. taken out and put again: A, B (a: t1); A takes a out, then puts a: t7; they meet\n" }
   when sc == 14 { say "15. taken out at one, changed at the other: A, B (a: t1); A takes a out, B's a becomes t5; they meet\n" }
   when sc == 15 { say "16. two changes, met in either order: A, B, C (a: t1); A's a becomes t4, C's t5; B meets A then C, or C then A; then all meet until nothing changes\n" }
+  when sc == 16 { say "17. two changes, then one made from both: A, B (a: t1); A's a becomes t4, B's t5; they meet; A makes t6 from t4 and t5; they meet\n" }
+  when sc == 17 { say "18. one made from both while the other changes again: as 17, but before they meet again B makes t7 from t5\n" }
+  when sc == 18 { say "19. both make one from both, the same: as 17, and B also makes t6 from t4 and t5; they meet\n" }
+  when sc == 19 { say "20. both make one from both, differently: as 17, but B makes t8 from t4 and t5; they meet\n" }
+  when sc == 20 { say "21. taken out at one, changed at the other, then decided: as 15; they meet; A makes t6 from both (or takes both out); they meet\n" }
+  when sc == 21 { say "22. a ring, decided at one, then an old copy: A, B, C (a: t1), D (a: t1) apart; A's a becomes t4, C's t5; all meet; B makes t6 from both; all meet; D meets A\n" }
   walk m0 from 0 to 6 {
     md = m0
+    next when sc >= 16 and md != 5
     walk od from 0 to 2 {
       next when od == 1 and sc != 15
       NC[0] = 0  NC[1] = 0  NC[2] = 0  NC[3] = 0
       nm = 0  no = 0  unmet = 0  nn = 2
-      walk j from 0 to 128 { FROM[j] = 0 }
+      walk j from 0 to 128 { FROM[j] = 0  FROM2[j] = 0 }
       when sc == 0 { pk = 0  pn = 1  pt = 11  do put  pk = 1  pn = 2  pt = 12  do put  ma = 0  mb = 1  do meeting }
       when sc == 1 { do begin_all  ma = 0  mb = 1  do meeting }
       when sc == 2 { pk = 0  pn = 1  pt = 11  do put  pk = 1  pn = 2  pt = 11  do put  ma = 0  mb = 1  do meeting }
@@ -374,6 +418,36 @@ walk sc from 0 to 16 {
         ek = 2  ec0 = 11  ec = 15  do ch
         when od == 0 { ma = 1  mb = 0  do meeting  mb = 2  do meeting } else { ma = 1  mb = 2  do meeting  mb = 0  do meeting }
         do round
+      }
+      when sc >= 16 and sc <= 19 {
+        do begin_all
+        ek = 0  ec0 = 11  ec = 14  do ch  ek = 1  ec = 15  do ch
+        ma = 0  mb = 1  do meeting
+        ek = 0  ea = 14  eb = 15  et = 16  do from_two
+        when sc == 17 { ek = 1  ec0 = 15  ec = 17  do ch }
+        when sc == 18 { ek = 1  ea = 14  eb = 15  et = 16  do from_two }
+        when sc == 19 { ek = 1  ea = 14  eb = 15  et = 18  do from_two }
+        ma = 0  mb = 1  do meeting
+      }
+      when sc == 20 {
+        do begin_all
+        ek = 0  ec0 = 11  ec = 0  do ch
+        ek = 1  ec0 = 11  ec = 15  do ch
+        ma = 0  mb = 1  do meeting
+        ; A decides: the nothing it made, and B's t5, into t6
+        x1 = 0
+        walk i from 0 to NC[0] { when NT[i] >= 50 { x1 = NT[i] } }
+        ek = 0  ea = x1  eb = 15  et = 16  do from_two
+        ma = 0  mb = 1  do meeting
+      }
+      when sc == 21 {
+        nn = 4  do begin_all
+        ek = 0  ec0 = 11  ec = 14  do ch  ek = 2  ec = 15  do ch
+        ; D stays apart while A, B, C meet
+        nn = 3  do round
+        ek = 1  ea = 14  eb = 15  et = 16  do from_two
+        do round
+        nn = 4  ma = 3  mb = 0  do meeting
       }
       when od == 0 and sc == 15 { do keep }
       when sc != 15 or od == 1 { do look }
