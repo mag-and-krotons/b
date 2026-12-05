@@ -1,61 +1,124 @@
-; put: a text held in a store, unless its name is held already.   put STORE TEXT STORE-AFTER
-; A store is a file of positions: for each text, its name (its lowest 8 bands, then the rest), its length, its symbols.
-; The cells: the store from 0, the text from 1500000.
+; put: a text under a name, as a step made by this node.   put STORE NODE NAME FILE STORE-AFTER
+; Made from the name's end; from its first two ends when texts were made apart under it (one text made from both);
+; from nothing when the name is not held. The step holds its remainder against the text it is made from. The name's
+; one end already this text: nothing put.
         SET R15 0
-        READP R1 R15 1          ; the store: R1 values
-        SET R10 1500000
-        READ R11 R10 2          ; the text: R11 symbols
-        DO name
-        MOVE R12 R3             ; its name
-        MOVE R13 R3
-        BANDS R13 8             ; low
-        MOVE R14 R3
-        HIGH R14 8              ; high
-        SET R0 0
-scan:   SAME R0 R1 notheld
-        SET R5 3
-        ADD R5 R0 R5
-        BEFORE R1 R5 broken
-        LOAD R5 R0
-        STEP R0
-        LOAD R6 R0
-        STEP R0
-        LOAD R7 R0
-        STEP R0
-        SAME R5 R13 lowsame
-        JUMP skip
-lowsame: SAME R6 R14 held
-skip:   ADD R0 R0 R7
-        BEFORE R1 R0 broken
-        JUMP scan
-broken: SAYT "the store cannot be read to its end: nothing put\n"
+        READP R1 R15 1
+        SET R4 7100020
+        STORE R1 R4
+        SET R5 2000000
+        BEFORE R5 R1 large
+        DO load
+        SET R4 7100022
+        LOAD R5 R4
+        HOME R5 pread
+        SAYT "put: the store cannot be read to its end; nothing put\n"
         END
-held:   SAYT "held already: "
-        SAY R12
-        SAYT "\n"
+large:  SAYT "put: more than its room\n"
+        END
+pread:  SET R10 6300000
+        ARG R11 R10 2
+        DO number
+        HOME R3 nonode
+        SET R4 7100042
+        STORE R3 R4
+        SET R10 6250000
+        ARG R11 R10 3
+        SET R4 7100040
+        STORE R11 R4
+        DO sends
+        SET R4 7100041
+        LOAD R5 R4
+        HOME R5 fromnone
+        SET R4 7050000
+        LOAD R6 R4
+        SET R4 6600000
+        ADD R4 R4 R6
+        LOAD R0 R4
+        DO sbuild
+        HOME R3 broken
+        JUMP ptext
+fromnone:
+        SET R4 7100010
+        SET R5 0
+        STORE R5 R4
+ptext:  SET R14 6300000
+        READ R1 R14 4
+        SET R4 7100011
+        STORE R1 R4
+        SET R5 300000
+        BEFORE R5 R1 large
+        ; one end, not taken out, and the same text: nothing to put
+        SET R4 7100041
+        LOAD R5 R4
+        SET R6 1
+        SAME R5 R6 pone
+        JUMP pmake
+pone:   SET R4 7050000
+        LOAD R6 R4
+        SET R4 6600000
+        ADD R4 R4 R6
+        LOAD R0 R4
+        SET R4 6
+        ADD R4 R0 R4
+        LOAD R5 R4
+        HOME R5 pcmp
+        JUMP pmake
+pcmp:   SET R4 7100010
+        LOAD R2 R4
+        SAME R1 R2 pcmps
+        JUMP pmake
+pcmps:  SET R0 0
+        HOME R1 psame
+pcmpl:  SET R4 6300000
+        ADD R4 R4 R0
+        LOAD R5 R4
+        SET R4 2000000
+        ADD R4 R4 R0
+        LOAD R6 R4
+        SAME R5 R6 pcmpn
+        JUMP pmake
+pcmpn:  WALK R0 R1 pcmpl
+psame:  SAYT "put: held already, the same text; nothing put\n"
+        SET R4 7100020
+        LOAD R1 R4
         SET R15 0
-        WRITEP R1 R15 3
+        WRITEP R1 R15 5
         END
-notheld:
-        STORE R13 R1
-        STEP R1
-        STORE R14 R1
-        STEP R1
-        STORE R11 R1
-        STEP R1
-        SET R4 0
-        HOME R11 copied
-copy:   ADD R5 R10 R4
-        LOAD R5 R5
-        STORE R5 R1
-        STEP R1
-        WALK R4 R11 copy
-copied: SET R15 0
-        WRITEP R1 R15 3
-        SAYT "held: "
-        SAY R12
+pmake:  DO index
+        DO remake
+        SET R4 7100047
+        SET R5 0
+        STORE R5 R4
+        DO sstep
+        HOME R3 full
+        SET R4 7100020
+        LOAD R1 R4
+        SET R15 0
+        WRITEP R1 R15 5
+        SAYT "put: step "
+        SET R4 7100042
+        LOAD R5 R4
+        SAY R5
+        SAYT "."
+        SET R4 7100048
+        LOAD R5 R4
+        SAY R5
+        SAYT ", made from "
+        SET R4 7100041
+        LOAD R5 R4
+        SAY R5
         SAYT " ("
-        SAY R11
-        SAYT " symbols)\n"
+        SET R4 7100001
+        LOAD R5 R4
+        SAY R5
+        SAYT " positions of remainder)\n"
         END
-USE "name.sa"
+broken: SAYT "put: the name's text cannot be made again from its steps; nothing put\n"
+        END
+nonode: SAYT "put: a node is a number from 1\n"
+        END
+full:   SAYT "put: the store has no room; nothing put\n"
+        END
+USE "steps.sa"
+USE "remr.sa"

@@ -1,25 +1,112 @@
-; look: what a store holds: how many texts, how many symbols, and its state (names.sa); a text whose symbols do not
-; give its name is not held.   look STORE
+; look: what a store holds: how many steps (their nodes and counts added together, to compare stores by); then each
+; name and its ends: the node and count that made each, taken out, made apart.   look STORE
         SET R15 0
         READP R1 R15 1
         SET R4 7100020
         STORE R1 R4
-        DO names
-        DO state
-        SET R4 7100021
-        LOAD R2 R4
-        SAY R2
-        SAYT " texts held, "
-        SET R4 7100023
-        LOAD R8 R4
-        SAY R8
-        SAYT " symbols; state "
-        SAY R3
-        SAYT "\n"
+        DO load
         SET R4 7100022
-        LOAD R9 R4
-        HOME R9 end
+        LOAD R5 R4
+        HOME R5 lread
+        SAYT "look: the store cannot be read to its end\n"
+        END
+lread:  SET R4 7100021
+        LOAD R2 R4
+        SET R8 0
+        SET R9 0
+        SET R0 0
+        HOME R2 lsum
+lsl:    SET R4 6600000
+        ADD R4 R4 R0
+        LOAD R4 R4
+        LOAD R5 R4
+        ADD R8 R8 R5
+        STEP R4
+        LOAD R5 R4
+        ADD R9 R9 R5
+        WALK R0 R2 lsl
+lsum:   SAY R2
+        SAYT " steps (nodes "
+        SAY R8
+        SAYT ", counts "
         SAY R9
-        SAYT " not held (their symbols do not give their names)\n"
-end:    END
-USE "names.sa"
+        SAYT ")\n"
+        ; each name once, where it first stands
+        SET R4 7100035
+        SET R5 0
+        STORE R5 R4
+lname:  SET R4 7100035
+        LOAD R11 R4
+        SET R4 7100021
+        LOAD R12 R4
+        SAME R11 R12 ldone
+        SET R4 6600000
+        ADD R4 R4 R11
+        LOAD R0 R4
+        ; its name, into the name's cells
+        SET R4 7
+        ADD R4 R0 R4
+        LOAD R5 R4
+        SET R6 7100040
+        STORE R5 R6
+        SET R6 0
+        HOME R5 lcopied
+lcp:    ADD R7 R4 R6
+        STEP R7
+        LOAD R7 R7
+        SET R8 6250000
+        ADD R8 R8 R6
+        STORE R7 R8
+        WALK R6 R5 lcp
+lcopied:
+        ; said before?
+        SET R15 0
+        HOME R11 lnew
+lbf:    SET R4 6600000
+        ADD R4 R4 R15
+        LOAD R0 R4
+        DO sname
+        HOME R3 lbfn
+        JUMP lnext
+lbfn:   WALK R15 R11 lbf
+lnew:   DO sends
+        SET R4 6250000
+        SET R5 7100040
+        LOAD R5 R5
+        SAYB R4 R5
+        SAYT ":"
+        SET R4 7100041
+        LOAD R12 R4
+        SET R11 0
+lend:   SET R4 7050000
+        ADD R4 R4 R11
+        LOAD R4 R4
+        SET R5 6600000
+        ADD R4 R4 R5
+        LOAD R0 R4
+        SAYT " "
+        LOAD R5 R0
+        SAY R5
+        SAYT "."
+        MOVE R4 R0
+        STEP R4
+        LOAD R5 R4
+        SAY R5
+        SET R4 6
+        ADD R4 R0 R4
+        LOAD R5 R4
+        HOME R5 lendn
+        SAYT " (taken out)"
+lendn:  WALK R11 R12 lend
+        SET R5 1
+        BEFORE R5 R12 lapart
+        JUMP lnl
+lapart: SAYT "  (made apart)"
+lnl:    SAYT "\n"
+lnext:  SET R4 7100035
+        LOAD R11 R4
+        STEP R11
+        STORE R11 R4
+        JUMP lname
+ldone:  END
+USE "steps.sa"

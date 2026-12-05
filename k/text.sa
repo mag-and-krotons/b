@@ -1,0 +1,47 @@
+; text: a name's text, made again from its steps.   text STORE NAME FILE
+        SET R15 0
+        READP R1 R15 1
+        SET R4 7100020
+        STORE R1 R4
+        DO load
+        SET R4 7100022
+        LOAD R5 R4
+        HOME R5 tread
+        SAYT "text: the store cannot be read to its end\n"
+        END
+tread:  SET R10 6250000
+        ARG R11 R10 2
+        SET R4 7100040
+        STORE R11 R4
+        DO sends
+        SET R4 7100041
+        LOAD R5 R4
+        HOME R5 noname
+        SET R6 1
+        SAME R5 R6 tone
+        SAY R5
+        SAYT " texts made apart under the name: one is to be made from them\n"
+        END
+tone:   SET R4 7050000
+        LOAD R6 R4
+        SET R4 6600000
+        ADD R4 R4 R6
+        LOAD R0 R4
+        SET R4 6
+        ADD R4 R0 R4
+        LOAD R5 R4
+        HOME R5 tmake
+        SAYT "text: taken out\n"
+        END
+tmake:  DO sbuild
+        HOME R3 broken
+        SET R4 7100010
+        LOAD R1 R4
+        SET R7 2000000
+        WRITE R1 R7 3
+        END
+noname: SAYT "text: no such name\n"
+        END
+broken: SAYT "text: its steps cannot make it again\n"
+        END
+USE "steps.sa"

@@ -79,20 +79,24 @@ while what is held goes on as the text does: a part. What stands nowhere is give
 from what is held and the remainder alone. Where a walk stands in the cells is its coordinates laid band upon band, two
 bands each, closed at the cells' room (12^6): a choice the room makes, not the structure.
 
-The store on the assembly (`k/put.sa`, `k/look.sa`, `k/name.sa`): one file of positions, each text its name (its
-lowest 8 bands, then the rest), its length, its symbols. A text's name (`k/name.sa`): from its length, each symbol
-stepped once and added to what is there times 1729, closed at 16 bands. `put` refuses a text whose name is held
-already; `look` makes each name again from its symbols (a text that does not give its name is not held), puts the names
-in their order and folds them into the state: the same texts put in any order, the same state. A store that cannot be
-read to its end is not put in.
+What a node holds, on the assembly (`k/steps.sa`), as the simulation of names found it must be (`sim/names.b`: six
+ways of naming through 22 situations): a text is held as the steps it was made by. A name is given, by whoever puts
+the text; a step is named by the node that made it and how many steps it has made. A step is made from the step before
+it under the name (or from nothing); one made from two texts made apart is made from both; taking a text out is a step
+to nothing. A step holds its remainder against the text it was made from. Under a name, the steps nothing was made from
+are its ends: one end is its text; two are texts made apart, until one is made from both.
 
-Nodes meeting on the assembly (`k/node.sa`: `node STORE listen PORT SECONDS`, `node STORE reach A.B.C.D PORT`): each
-passes the names it holds; what both hold, their texts one after another in their names' order, is the base; each
-gives the other every text it lacks as its remainder against the base, the one that reached giving first. A text is
-taken only if its remainder reads against the base, the text made from it gives the name it came under, and it is not
-held already. Both leave in one state; a listening node meets again after each, until a meeting changes nothing.
-`tests/liar.sa` gives a node a text under a false name, a remainder that does not read, and one true text: only the
-last is taken.
+    put STORE NODE NAME FILE STORE-AFTER     a step (the same text again: nothing)
+    out STORE NODE NAME STORE-AFTER          a step to nothing
+    look STORE                               the steps held; each name and its ends
+    text STORE NAME FILE                     a name's text, made again from its steps
+    node STORE listen PORT SECONDS           meet whoever arrives, until a meeting changes nothing
+    node STORE reach A.B.C.D PORT
+
+Nodes meeting (`k/node.sa`): each passes which steps it holds; each gives every step the other lacks, each after what
+it was made from. A step is taken if it is not held already, what it was made from is held, and its remainder reads
+against that text. `tests/liar.sa` gives a step made from one not held, a step whose remainder does not read, and one
+as it should be: only the last is taken.
 
 ## What a node holds (`hold.b`)
 

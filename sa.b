@@ -31,6 +31,7 @@
 ;   HEAR S A R L     from the stream S the positions until their end into the cells from A on; R: how many; to L if
 ;                    the stream broke or what came is not positions
 ;   PART S           the stream's end
+;   SAYB A N         N cells from A on, said as bytes
 ;   USE "file"       that file's lines, here (its path from the program's own place); each file once
 ;   END              the end
 ; Comments start with ';'.
@@ -253,6 +254,7 @@ act sa_line {  ; the instruction on this line
       text SAT "PASS"  do tok_is  when sti == 1 { ins = 29 }
       text SAT "HEAR"  do tok_is  when sti == 1 { ins = 30 }
       text SAT "PART"  do tok_is  when sti == 1 { ins = 31 }
+      text SAT "SAYB"  do tok_is  when sti == 1 { ins = 32 }
       when ins == 0 { text SAT "no such instruction"  do sa_err }
       when ins == 1 {
         wn = 3  do want
@@ -438,6 +440,12 @@ act sa_line {  ; the instruction on this line
         when ins == 29 { text SAT "sa_pass" } else { text SAT "sa_hear" }
         do call_t
         at = 4  fv = 1  do jump_f
+      }
+      when ins == 32 {
+        wn = 3  do want
+        at = 1  do sreg  do set_j
+        at = 2  do sreg  do set_i
+        text SAT "sa_sayb"  do call_t
       }
       when ins == 31 {
         wn = 2  do want

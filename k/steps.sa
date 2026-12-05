@@ -1,0 +1,366 @@
+; steps: what a node holds, as the simulation (sim/names.b) found it must be: a text is held as the steps it was made
+; by. A step is made by a node and named by it: that node, and how many steps it has made (its count). A step is made
+; from the step before it under the name (or from nothing); one made from two texts made apart is made from both;
+; taking a text out is a step to nothing. The step holds its remainder against the text it was made from (remr.sa), so
+; the text is that one's text and this remainder. Under a name, the steps nothing has been made from are its ends:
+; one end is the name's text; two or more are texts made apart.
+; A store: the steps one after another, each:
+;   maker, count, first made from (maker, count; 0 0: nothing), second made from (0 0: none), out (1: taken out),
+;   the name's length, the name, the remainder's length, the remainder
+; Written once, used by put.sa, out.sa, look.sa, text.sa and node.sa. The cells: the store from 0 (how many: 7100020);
+; where each step begins from 6600000 (how many: 7100021; 7100022: 1 if the store cannot be read to its end); a name
+; from 6250000 (how long: 7100040); a name's ends from 7050000 (how many: 7100041); a line of steps from 7000000.
+;   DO load      where each step begins
+;   DO find      R3 := 1 + which step is (R12 maker, R13 count); home: none held
+;   DO sname     R3 := 1 if the step at R0 is under the name, else home
+;   DO sends     the name's ends
+;   DO sbuild    the text of the step at R0, into what is held (from 2000000, how many: 7100010); R3 1, or home if
+;                its line cannot be made again
+;   DO smax      R3 := the most steps node R12 has made
+;   DO sstep     a step at the store's end, made by this node (7100042) under the name, from the name's ends (the
+;                first two), taken out (7100047: 1) or not, its remainder (7200002 on, how many: 7100001); R3 1, or
+;                home if the store has no room; its count: 7100048
+;   DO number    R3 := the number written in the R11 cells from R10 (a.b.c.d as ((a*256 + b)*256 + c)*256 + d)
+
+load:   SET R4 7100020
+        LOAD R1 R4
+        SET R0 0
+        SET R2 0
+        SET R4 7100022
+        SET R5 0
+        STORE R5 R4
+sld:    SAME R0 R1 slddone
+        SET R5 9
+        ADD R5 R0 R5
+        BEFORE R1 R5 sldbad    ; not even a step's start left
+        SET R5 7
+        ADD R5 R0 R5
+        LOAD R6 R5             ; the name's length
+        SET R5 9
+        ADD R5 R0 R5
+        ADD R5 R5 R6           ; the remainder's first
+        BEFORE R1 R5 sldbad
+        SET R7 1
+        TAKE R7 R5 R7
+        LOAD R7 R7             ; the remainder's length
+        ADD R5 R5 R7           ; the next step
+        BEFORE R1 R5 sldbad
+        SET R6 6600000
+        ADD R6 R6 R2
+        STORE R0 R6
+        STEP R2
+        MOVE R0 R5
+        JUMP sld
+sldbad: SET R4 7100022
+        SET R5 1
+        STORE R5 R4
+slddone:
+        SET R4 7100021
+        STORE R2 R4
+        BACK
+
+find:   SET R3 0
+        SET R4 7100021
+        LOAD R6 R4
+        SET R0 0
+        HOME R6 sfdone
+sfl:    SET R4 6600000
+        ADD R4 R4 R0
+        LOAD R4 R4
+        LOAD R5 R4
+        SAME R5 R12 sfm
+        JUMP sfn
+sfm:    STEP R4
+        LOAD R5 R4
+        SAME R5 R13 sfyes
+sfn:    WALK R0 R6 sfl
+sfdone: BACK
+sfyes:  MOVE R3 R0
+        STEP R3
+        BACK
+
+sname:  SET R3 0
+        SET R4 7
+        ADD R4 R0 R4
+        LOAD R5 R4             ; its name's length
+        SET R6 7100040
+        LOAD R6 R6
+        SAME R5 R6 snl
+        BACK
+snl:    SET R7 0
+        HOME R5 snyes
+sns:    ADD R8 R4 R7
+        STEP R8
+        LOAD R8 R8
+        SET R9 6250000
+        ADD R9 R9 R7
+        LOAD R9 R9
+        SAME R8 R9 snn
+        BACK
+snn:    WALK R7 R5 sns
+snyes:  SET R3 1
+        BACK
+
+sends:  SET R10 0              ; ends found
+        SET R11 0              ; which step
+        SET R4 7100021
+        LOAD R12 R4
+        HOME R12 sedone
+sei:    SET R4 6600000
+        ADD R4 R4 R11
+        LOAD R0 R4
+        DO sname
+        HOME R3 senext
+        LOAD R13 R0            ; its maker
+        MOVE R4 R0
+        STEP R4
+        LOAD R14 R4            ; its count
+        ; made from by another under the name: not an end
+        SET R15 0
+sej:    SET R4 6600000
+        ADD R4 R4 R15
+        LOAD R0 R4
+        DO sname
+        HOME R3 sejn
+        SET R4 2
+        ADD R4 R0 R4
+        LOAD R5 R4
+        STEP R4
+        LOAD R6 R4
+        SAME R5 R13 sej1
+        JUMP sej2
+sej1:   SAME R6 R14 senext
+sej2:   STEP R4
+        LOAD R5 R4
+        STEP R4
+        LOAD R6 R4
+        SAME R5 R13 sej3
+        JUMP sejn
+sej3:   SAME R6 R14 senext
+sejn:   WALK R15 R12 sej
+        SET R4 7050000
+        ADD R4 R4 R10
+        STORE R11 R4
+        STEP R10
+senext: WALK R11 R12 sei
+sedone: SET R4 7100041
+        STORE R10 R4
+        BACK
+
+sbuild: SET R10 0              ; how many on the line, back to its first
+sbc:    SET R4 7000000
+        ADD R4 R4 R10
+        STORE R0 R4
+        STEP R10
+        SET R4 50000
+        SAME R10 R4 sbfail     ; a line longer than its room
+        SET R4 2
+        ADD R4 R0 R4
+        LOAD R12 R4
+        STEP R4
+        LOAD R13 R4
+        HOME R13 sbgo          ; made from nothing: the line's first
+        SET R4 7100045
+        STORE R10 R4
+        DO find
+        SET R4 7100045
+        LOAD R10 R4
+        HOME R3 sbfail         ; made from a step not held
+        SET R4 1
+        TAKE R3 R3 R4
+        SET R4 6600000
+        ADD R4 R4 R3
+        LOAD R0 R4
+        JUMP sbc
+        ; from the first: each step's text made from the one before it
+sbgo:   SET R4 7100010
+        SET R5 0
+        STORE R5 R4
+sbs:    HOME R10 sbok
+        SET R4 1
+        TAKE R10 R10 R4
+        SET R4 7100046
+        STORE R10 R4
+        SET R4 7000000
+        ADD R4 R4 R10
+        LOAD R0 R4
+        SET R4 6
+        ADD R4 R0 R4
+        LOAD R5 R4             ; taken out?
+        HOME R5 sbtext
+        SET R4 7100010
+        SET R5 0
+        STORE R5 R4            ; nothing
+        JUMP sbnext
+sbtext: STEP R4
+        LOAD R5 R4             ; the name's length
+        ADD R4 R4 R5
+        STEP R4
+        LOAD R6 R4             ; the remainder's length
+        SET R7 7100013
+        STORE R6 R7
+        STEP R4
+        SET R7 0
+        HOME R6 sbcopied
+sbcp:   ADD R8 R4 R7
+        LOAD R8 R8
+        SET R9 7200002
+        ADD R9 R9 R7
+        STORE R8 R9
+        WALK R7 R6 sbcp
+sbcopied:
+        DO unmake
+        SET R4 7100012
+        LOAD R5 R4
+        HOME R5 sbfail
+        ; its text is what the next is made from
+        SET R4 7100011
+        LOAD R6 R4
+        SET R4 7100010
+        STORE R6 R4
+        SET R7 0
+        HOME R6 sbnext
+sbcp2:  SET R8 6300000
+        ADD R8 R8 R7
+        LOAD R8 R8
+        SET R9 2000000
+        ADD R9 R9 R7
+        STORE R8 R9
+        WALK R7 R6 sbcp2
+sbnext: SET R4 7100046
+        LOAD R10 R4
+        JUMP sbs
+sbok:   SET R3 1
+        BACK
+sbfail: SET R3 0
+        BACK
+
+smax:   SET R3 0
+        SET R4 7100021
+        LOAD R6 R4
+        SET R7 0
+        HOME R6 smdone
+sml:    SET R4 6600000
+        ADD R4 R4 R7
+        LOAD R4 R4
+        LOAD R5 R4
+        SAME R5 R12 smm
+        JUMP smn
+smm:    STEP R4
+        LOAD R5 R4
+        BEFORE R3 R5 smb
+        JUMP smn
+smb:    MOVE R3 R5
+smn:    WALK R7 R6 sml
+smdone: BACK
+
+number: SET R3 0
+        SET R5 0
+        SET R4 0
+        HOME R11 nmdone
+nmd:    ADD R6 R10 R4
+        LOAD R6 R6
+        SET R7 46
+        SAME R6 R7 nmdot
+        SET R7 48
+        TAKE R6 R6 R7
+        SET R7 10
+        TIMES R5 R5 R7
+        ADD R5 R5 R6
+        JUMP nmn
+nmdot:  ADD R3 R3 R5
+        SET R7 256
+        TIMES R3 R3 R7
+        SET R5 0
+nmn:    WALK R4 R11 nmd
+nmdone: ADD R3 R3 R5
+        BACK
+
+sstep:  SET R4 7100042
+        LOAD R12 R4
+        DO smax
+        STEP R3
+        SET R4 7100048
+        STORE R3 R4
+        SET R4 7100020
+        LOAD R1 R4
+        SET R4 7100040
+        LOAD R5 R4
+        SET R4 7100001
+        LOAD R6 R4
+        ADD R7 R1 R5
+        ADD R7 R7 R6
+        SET R8 9
+        ADD R7 R7 R8
+        SET R8 2000000
+        BEFORE R8 R7 ssfull
+        SET R4 7100042
+        LOAD R12 R4
+        STORE R12 R1
+        STEP R1
+        SET R4 7100048
+        LOAD R13 R4
+        STORE R13 R1
+        STEP R1
+        ; made from: the name's ends, the first two (none: 0 0)
+        SET R9 0
+        SET R10 2
+sse:    SET R4 7100041
+        LOAD R5 R4
+        BEFORE R9 R5 ssid
+        SET R6 0
+        STORE R6 R1
+        STEP R1
+        STORE R6 R1
+        STEP R1
+        JUMP ssen
+ssid:   SET R4 7050000
+        ADD R4 R4 R9
+        LOAD R6 R4
+        SET R4 6600000
+        ADD R4 R4 R6
+        LOAD R4 R4
+        LOAD R6 R4
+        STORE R6 R1
+        STEP R1
+        STEP R4
+        LOAD R6 R4
+        STORE R6 R1
+        STEP R1
+ssen:   WALK R9 R10 sse
+        SET R4 7100047
+        LOAD R6 R4
+        STORE R6 R1
+        STEP R1
+        SET R4 7100040
+        LOAD R5 R4
+        STORE R5 R1
+        STEP R1
+        SET R6 0
+        HOME R5 ssnd
+ssn:    SET R7 6250000
+        ADD R7 R7 R6
+        LOAD R7 R7
+        STORE R7 R1
+        STEP R1
+        WALK R6 R5 ssn
+ssnd:   SET R4 7100001
+        LOAD R5 R4
+        STORE R5 R1
+        STEP R1
+        SET R6 0
+        HOME R5 ssrd
+ssr:    SET R7 7200002
+        ADD R7 R7 R6
+        LOAD R7 R7
+        STORE R7 R1
+        STEP R1
+        WALK R6 R5 ssr
+ssrd:   SET R4 7100020
+        STORE R1 R4
+        DO load
+        SET R3 1
+        BACK
+ssfull: SET R3 0
+        BACK
+USE "unremr.sa"

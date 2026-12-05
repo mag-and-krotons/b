@@ -1,5 +1,6 @@
-; liar: reaches the node at 127.0.0.1 and the port given it, and gives it three texts, whatever it holds: "hello" under a name it does not
-; give, a remainder with a part past what both hold (nothing), and "hi" as it is. A node takes only "hi".   liar PORT
+; liar: reaches the node at 127.0.0.1 and the port given it, and gives it three steps, whatever it holds: one made
+; from a step it does not hold, one whose remainder does not read against what it was made from (nothing), and one as
+; it should be ("hi" under the name ok). A node takes only the last.   liar PORT
         SET R10 0
         ARG R11 R10 1
         SET R2 0
@@ -16,7 +17,7 @@ port:   SET R1 2130706433
         REACH R14 R1 R2 none
         SET R0 0
         SET R3 0
-        PASS R14 R0 R3 broke    ; it holds no names
+        PASS R14 R0 R3 broke    ; it holds no steps
         SET R0 1000
         HEAR R14 R0 R3 broke    ; the node's
         SET R0 0
@@ -25,46 +26,9 @@ port:   SET R1 2130706433
         STEP R0
         SET R0 0
         SET R3 1
-        PASS R14 R0 R3 broke    ; three texts come
+        PASS R14 R0 R3 broke    ; three steps come
         SET R0 0
-        SET R5 1
-        STORE R5 R0
-        STEP R0
-        SET R5 0
-        STORE R5 R0
-        STEP R0
-        SET R5 5
-        STORE R5 R0
-        STEP R0
-        SET R5 104
-        STORE R5 R0
-        STEP R0
-        SET R5 101
-        STORE R5 R0
-        STEP R0
-        SET R5 108
-        STORE R5 R0
-        STEP R0
-        SET R5 108
-        STORE R5 R0
-        STEP R0
-        SET R5 111
-        STORE R5 R0
-        STEP R0
-        SET R5 0
-        STORE R5 R0
-        STEP R0
-        SET R3 9
-        SET R0 0
-        PASS R14 R0 R3 broke
-        SET R0 0
-        SET R5 6160533
-        STORE R5 R0
-        STEP R0
-        SET R5 0
-        STORE R5 R0
-        STEP R0
-        SET R5 0
+        SET R5 9
         STORE R5 R0
         STEP R0
         SET R5 1
@@ -73,14 +37,13 @@ port:   SET R1 2130706433
         SET R5 5
         STORE R5 R0
         STEP R0
+        SET R5 5
+        STORE R5 R0
+        STEP R0
         SET R5 0
         STORE R5 R0
         STEP R0
-        SET R3 6
-        SET R0 0
-        PASS R14 R0 R3 broke
-        SET R0 0
-        SET R5 6160533
+        SET R5 0
         STORE R5 R0
         STEP R0
         SET R5 0
@@ -95,10 +58,120 @@ port:   SET R1 2130706433
         SET R5 105
         STORE R5 R0
         STEP R0
+        SET R5 4
+        STORE R5 R0
+        STEP R0
+        SET R5 2
+        STORE R5 R0
+        STEP R0
+        SET R5 104
+        STORE R5 R0
+        STEP R0
+        SET R5 105
+        STORE R5 R0
+        STEP R0
         SET R5 0
         STORE R5 R0
         STEP R0
-        SET R3 6
+        SET R3 15
+        SET R0 0
+        PASS R14 R0 R3 broke
+        SET R0 0
+        SET R5 9
+        STORE R5 R0
+        STEP R0
+        SET R5 2
+        STORE R5 R0
+        STEP R0
+        SET R5 0
+        STORE R5 R0
+        STEP R0
+        SET R5 0
+        STORE R5 R0
+        STEP R0
+        SET R5 0
+        STORE R5 R0
+        STEP R0
+        SET R5 0
+        STORE R5 R0
+        STEP R0
+        SET R5 0
+        STORE R5 R0
+        STEP R0
+        SET R5 2
+        STORE R5 R0
+        STEP R0
+        SET R5 104
+        STORE R5 R0
+        STEP R0
+        SET R5 105
+        STORE R5 R0
+        STEP R0
+        SET R5 4
+        STORE R5 R0
+        STEP R0
+        SET R5 0
+        STORE R5 R0
+        STEP R0
+        SET R5 1
+        STORE R5 R0
+        STEP R0
+        SET R5 5
+        STORE R5 R0
+        STEP R0
+        SET R5 0
+        STORE R5 R0
+        STEP R0
+        SET R3 15
+        SET R0 0
+        PASS R14 R0 R3 broke
+        SET R0 0
+        SET R5 9
+        STORE R5 R0
+        STEP R0
+        SET R5 3
+        STORE R5 R0
+        STEP R0
+        SET R5 0
+        STORE R5 R0
+        STEP R0
+        SET R5 0
+        STORE R5 R0
+        STEP R0
+        SET R5 0
+        STORE R5 R0
+        STEP R0
+        SET R5 0
+        STORE R5 R0
+        STEP R0
+        SET R5 0
+        STORE R5 R0
+        STEP R0
+        SET R5 2
+        STORE R5 R0
+        STEP R0
+        SET R5 111
+        STORE R5 R0
+        STEP R0
+        SET R5 107
+        STORE R5 R0
+        STEP R0
+        SET R5 4
+        STORE R5 R0
+        STEP R0
+        SET R5 2
+        STORE R5 R0
+        STEP R0
+        SET R5 104
+        STORE R5 R0
+        STEP R0
+        SET R5 105
+        STORE R5 R0
+        STEP R0
+        SET R5 0
+        STORE R5 R0
+        STEP R0
+        SET R3 15
         SET R0 0
         PASS R14 R0 R3 broke
         PART R14

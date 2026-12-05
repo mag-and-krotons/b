@@ -35,3 +35,10 @@ assumed): reading a store, counts and all, is 0.06 s and is left as it is; TIMES
 the values reach: indexing what is held 0.28 s -> 0.20 s, the meeting 1.95 s -> 1.62 s. What remains in a meeting is
 mostly the remainder's own search (up to 144 places tried at each position), which is how it is made, not a cost of
 the machine code.
+
+Names (2026-12-05): ways of naming were simulated before any was fixed (`sim/names.b`: given names, given names with
+every text kept, place, content, steps counted, made from; 22 situations: meetings, rings, changes, changes made apart,
+taking out, renaming, one made from two). Only "made from" held in all: a text is the steps it was made by, each step
+its remainder against what it was made from, a name given by whoever puts the text, a step named by the node that made
+it. The store and the meeting on the assembly are built that way (`k/steps.sa`). The names made from symbols are gone
+from the assembly; the B-language kernel (`hold.b`, `know.b`, `rem.b`, `node.b`) still holds the old way.

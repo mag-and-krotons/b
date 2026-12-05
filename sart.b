@@ -20,6 +20,7 @@
 ;   sa_pass  sa_hear             onto / from the stream (sa_i): the cells from (sa_j), (sa_k) of them, as positions and
 ;                                their end / the positions until their end, register sa_k: how many; sa_f 1 if it broke
 ;   sa_part                      the stream (sa_i) ended
+;   sa_sayb                      the cells from (register sa_j), (register sa_i) of them, said as bytes
 use "base.b"
 
 whole SR u64        ; the registers: 4 words each, 16 bands a word
@@ -418,4 +419,17 @@ act sa_hear {  ; from the stream (register sa_i), the positions until their end 
     c += 1
   }
   sc0 = c  do sa_count
+}
+act sa_sayb {  ; the cells from (register sa_j), (register sa_i) of them, said as bytes
+  shares sa_at sa_i sa_j
+  local n a0
+  a0 = sa_j
+  sa_j = sa_i
+  do sa_addr
+  n = sa_at
+  sa_j = a0
+  do sa_addr
+  make SFA n
+  walk p from 0 to n { SFA[p] = VBY[MEM[sa_at + p] & 4095] }
+  say raw SFA n
 }

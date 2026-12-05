@@ -1,0 +1,77 @@
+; out: a name's text taken out, as a step made by this node: to nothing.   out STORE NODE NAME STORE-AFTER
+        SET R15 0
+        READP R1 R15 1
+        SET R4 7100020
+        STORE R1 R4
+        SET R5 2000000
+        BEFORE R5 R1 large
+        DO load
+        SET R4 7100022
+        LOAD R5 R4
+        HOME R5 oread
+        SAYT "out: the store cannot be read to its end\n"
+        END
+large:  SAYT "out: more than its room\n"
+        END
+oread:  SET R10 6300000
+        ARG R11 R10 2
+        DO number
+        HOME R3 nonode
+        SET R4 7100042
+        STORE R3 R4
+        SET R10 6250000
+        ARG R11 R10 3
+        SET R4 7100040
+        STORE R11 R4
+        DO sends
+        SET R4 7100041
+        LOAD R5 R4
+        HOME R5 noname
+        ; one end, taken out already: nothing to do
+        SET R6 1
+        SAME R5 R6 oone
+        JUMP omake
+oone:   SET R4 7050000
+        LOAD R6 R4
+        SET R4 6600000
+        ADD R4 R4 R6
+        LOAD R0 R4
+        SET R4 6
+        ADD R4 R0 R4
+        LOAD R5 R4
+        HOME R5 omake
+        SAYT "out: taken out already\n"
+        SET R4 7100020
+        LOAD R1 R4
+        SET R15 0
+        WRITEP R1 R15 4
+        END
+omake:  SET R4 7100047
+        SET R5 1
+        STORE R5 R4
+        SET R4 7100001
+        SET R5 0
+        STORE R5 R4
+        DO sstep
+        HOME R3 full
+        SET R4 7100020
+        LOAD R1 R4
+        SET R15 0
+        WRITEP R1 R15 4
+        SAYT "out: step "
+        SET R4 7100042
+        LOAD R5 R4
+        SAY R5
+        SAYT "."
+        SET R4 7100048
+        LOAD R5 R4
+        SAY R5
+        SAYT ", taken out\n"
+        END
+noname: SAYT "out: no such name\n"
+        END
+nonode: SAYT "out: a node is a number from 1\n"
+        END
+full:   SAYT "out: the store has no room\n"
+        END
+USE "steps.sa"
