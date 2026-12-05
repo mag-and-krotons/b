@@ -877,7 +877,41 @@ when qm == 0 {
   do sb0  text T "ktext"  do arg_w  text T "wba"  do arg_w  text T "y"  do arg_t  text T "wy"  do arg_w  text T "o.wy"  do wpath_o  do go
   text T "wy"  do wpath  text T "band.b"  do lit_pq  do same_pq
   when k1 == 0 or k2 == 0 or sm == 0 { text T "two machines met over a wire, and did not each hold what the other gave"  do bad }
-  say "the machine itself (QEMU, no Linux under it): boot.b's image starts it in 64-bit mode; tests/hello.s says its words on the serial line; tests/first.sa gives what it must; files the boot loader brings read, files written passed out: copy.sa and rem.sa write what they write under Linux, unrem.sa makes the edited text again; two machines meet over a wire (node.sa), each given the steps it lacked, whole\n"
+  ; the machine's own disk: a store kept there across boots (put x; look; text x)
+  walk bp from 0 to 3 {
+    do sb0  text T "sa"  do arg_w  text T "."  do arg_t
+    when bp == 0 { text T "k/put.sa" } else when bp == 1 { text T "k/look.sa" } else { text T "k/text.sa" }
+    do arg_t
+    text T "bp.s"  do arg_w  text T "o.bp"  do wpath_o  do go
+    do sb0  text T "boot"  do arg_w  text T "bp.s"  do arg_w
+    when bp == 0 { text T "put.img" } else when bp == 1 { text T "look.img" } else { text T "text.img" }
+    do arg_w  text T "o.bq"  do wpath_o  do go
+  }
+  make F2 8388608
+  text T "disk.img"  do wpath  give F2 #F2 to path PP
+  make F2 0
+  text T "dstore"  do wpath  give F2 0 to path PP
+  walk db from 0 to 3 {
+    do sb0  text T "/usr/bin/qemu-system-x86_64"  do arg_t  text T "-m"  do arg_t  text T "1024"  do arg_t
+    text T "-kernel"  do arg_t
+    when db == 0 { text T "put.img" } else when db == 1 { text T "look.img" } else { text T "text.img" }
+    do arg_w
+    text T "-append"  do arg_t
+    when db == 0 { do sbw  text T "dstore 1 x README.md "  do sbt  do sbw  text T "dstore"  do sbt  do sbz }
+    else when db == 1 { do sbw  text T "dstore"  do sbt  do sbz }
+    else { do sbw  text T "dstore x xout"  do sbt  do sbz }
+    when db == 0 { text T "-initrd"  do arg_t  do sbw  text T "dstore,README.md"  do sbt  do sbz }
+    text T "-drive"  do arg_t  text T "file="  do sbt  do sbw  text T "disk.img,format=raw,if=ide,index=0"  do sbt  do sbz
+    do qrun
+    when db == 1 { text T "dlook.out" } else { text T "qo1" }
+    do wpath_o  do go
+  }
+  text T "dlook.out"  do wpath  take F1 from path PP
+  text T "x: 1.1"  do has  k1 = hs
+  text T "xd"  do q2file
+  text T "xd"  do wpath  text T "README.md"  do lit_pq  do same_pq
+  when k1 == 0 or qok == 0 or sm == 0 { say raw F1 #F1  text T "the machine's disk did not keep its store across boots"  do bad }
+  say "the machine itself (QEMU, no Linux under it): boot.b's image starts it in 64-bit mode; tests/hello.s says its words on the serial line; tests/first.sa gives what it must; files the boot loader brings read, files written passed out: copy.sa and rem.sa write what they write under Linux, unrem.sa makes the edited text again; two machines meet over a wire (node.sa), each given the steps it lacked, whole; a store kept on the machine's own disk across boots\n"
 } else { say "the machine itself: QEMU is not here; not tried\n" }
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
 

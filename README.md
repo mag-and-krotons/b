@@ -143,6 +143,15 @@ out at the end on the second serial line (its name, a 0, its size in 8 bytes, it
     qemu-system-x86_64 -m 1024 -kernel rem.img -append "held text rm" -initrd "held,text" \
         -serial stdio -serial file:written -display none -device isa-debug-exit,iobase=0xf4,iosize=0x04
 
+When the machine has a disk (the first IDE disk), its files are kept there across boots: one after another as the
+second serial line passes them, after 8 bytes saying how many bytes they take; read at the start (files the boot
+loader brings are kept over them) and written back at the end. A store put on one boot is looked at, and its texts
+made again, on later boots with nothing brought:
+
+    qemu-system-x86_64 ... -kernel put.img -append "store 1 x readme store" -initrd store,readme \
+        -drive file=disk.img,format=raw,if=ide,index=0
+    qemu-system-x86_64 ... -kernel look.img -append "store" -drive file=disk.img,format=raw,if=ide,index=0
+
 A stream is a wire: the third serial line, to another machine (QEMU joins two machines' lines over a socket; real
 machines, a cable). Two machines running `node.sa` meet over it as two nodes meet under Linux:
 
@@ -153,7 +162,8 @@ machines, a cable). Two machines running `node.sa` meet over it as two nodes mee
 
 `tests/hello.s` says its words on the serial line; `tests/first.sa` gives on the machine itself exactly what it gives
 under Linux; `copy.sa` and `rem.sa` write there exactly what they write under Linux, and `unrem.sa`, in another boot,
-makes the edited text again from that remainder; two machines meet over the wire, each given the steps it lacked.
+makes the edited text again from that remainder; two machines meet over the wire, each given the steps it lacked; a store is kept on the machine's own disk across
+boots.
 
 ## B checks itself
 
