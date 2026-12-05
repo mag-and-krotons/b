@@ -16,11 +16,14 @@
 ;   SAY A            A written in decimal                  SAYT "text"    the text (\n a new line)
 ;   READ R A k       the text named by the program's argument k into the cells from A on; R: how many symbols
 ;   WRITE R A k      R cells from A on to the file named by argument k, a byte each
-;   READP R A k      a file of positions (each cell its 8 bands) into the cells from A on; R: how many cells
-;   WRITEP R A k     R cells from A on to the file named by argument k, as they are
+;   READP R A k      a file of positions into the cells from A on; R: how many values
+;   WRITEP R A k     R cells from A on to the file named by argument k as positions: each value as how many bands
+;                    it has (a pair), then those bands; a pair is 4 bits, two to a byte
 ;   LOAD R A         R := the cell at A                    STORE R A      the cell at A := R (its lowest 8 bands)
 ;   DO L             go to L, and come back here at its BACK   BACK           back to where the DO was
 ;   BANDS R k        R closed at k bands (what lies above them dropped)
+;   HIGH R k         R without its lowest k bands
+;   USE "file"       that file's lines, here (its path from the program's own place); each file once
 ;   END              the end
 ; Comments start with ';'.
 use "base.b"
@@ -42,6 +45,11 @@ whole SAD u8        ; the texts SAYT writes, one after another; where each begin
 whole SDO u64
 whole SDL u64
 whole SAD2 u8        ; a name, kept while CALL is written
+whole SNEW u8        ; the program's text, the files it uses taken in
+whole SGROW u8
+whole SUP u8         ; a used file's path
+whole SUF u8         ; a used file's text
+whole SUSED u8       ; the files taken in, each a path and a 0
 
 act a_t {  ; SAT appended
   shares nas
@@ -205,6 +213,7 @@ act sa_line {  ; the instruction on this line
       text SAT "WRITEP"  do tok_is  when sti == 1 { ins = 22 }
       text SAT "DO"  do tok_is  when sti == 1 { ins = 23 }
       text SAT "BACK"  do tok_is  when sti == 1 { ins = 24 }
+      text SAT "HIGH"  do tok_is  when sti == 1 { ins = 25 }
       when ins == 0 { text SAT "no such instruction"  do sa_err }
       when ins == 1 {
         wn = 3  do want
@@ -312,9 +321,9 @@ act sa_line {  ; the instruction on this line
         when rg > 12 { text SAT "TURN takes R0 .. R12: the twist is it and the three after it"  do sa_err }
         do set_i  text SAT "sa_turn"  do call_t
       }
-      when ins == 16 or ins == 17 or ins == 20 or ins == 21 or ins == 22 {
+      when ins == 16 or ins == 17 or ins == 20 or ins == 21 or ins == 22 or ins == 25 {
         wn = 3
-        when ins != 20 { wn = 4 }
+        when ins != 20 and ins != 25 { wn = 4 }
         do want
         ; the number last on the line: an argument's place, or how many bands
         at = wn - 1
@@ -326,13 +335,14 @@ act sa_line {  ; the instruction on this line
         }
         text SAT "SET r0 "  do a_t  an = k  do a_n  do a_nl
         text SAT "STORE8 - - 1 V_sa_n r0"  do a_line
-        when ins != 20 { at = 2  do sreg  do set_j }
+        when ins != 20 and ins != 25 { at = 2  do sreg  do set_j }
         at = 1  do sreg
         when ins == 16 { do set_k  text SAT "sa_read"  do call_t }
         when ins == 17 { do set_i  text SAT "sa_write"  do call_t }
         when ins == 20 { do set_i  text SAT "sa_bands"  do call_t }
         when ins == 21 { do set_k  text SAT "sa_readp"  do call_t }
         when ins == 22 { do set_i  text SAT "sa_writep"  do call_t }
+        when ins == 25 { do set_i  text SAT "sa_high"  do call_t }
       }
       when ins == 18 or ins == 19 {
         wn = 3  do want
@@ -356,6 +366,82 @@ act sa_line {  ; the instruction on this line
   }
 }
 
+act sa_use {  ; SAS with each `USE "file"` line replaced by that file's lines (from the program's own place), each once
+  local q ls le k st ln plen dl n0 changed
+  ; the program's place: its path up to the last /
+  dl = 0
+  walk j from 0 to #SAO { when SAO[j] == 47 { dl = j + 1 } }
+  make SUSED 4096
+  nus = 0
+  walk round from 0 to 16 {
+    changed = 0
+    make SNEW 0
+    nn = 0
+    make SNEW #SAS + 1
+    ls = 0
+    walk q from 0 to #SAS + 1 {
+      when q == #SAS or SAS[q] == 10 {
+        le = q
+        k = ls
+        walk { close when k >= le  close when SAS[k] != 32 and SAS[k] != 9  k += 1 }
+        isuse = 0
+        when k + 5 < le and SAS[k] == 85 and SAS[k + 1] == 83 and SAS[k + 2] == 69 and SAS[k + 3] == 32 { isuse = 1 }
+        when isuse == 1 {
+          st = k + 4
+          walk { close when st >= le  close when SAS[st] == 34  st += 1 }
+          ln = 0
+          walk { close when st + 1 + ln >= le  close when SAS[st + 1 + ln] == 34  ln += 1 }
+          ; the path: the program's place, then the name
+          make SUP dl + ln + 1
+          walk j from 0 to dl { SUP[j] = SAO[j] }
+          walk j from 0 to ln { SUP[dl + j] = SAS[st + 1 + j] }
+          SUP[dl + ln] = 0
+          ; taken already?
+          seen = 0
+          o = 0
+          walk {
+            close when o >= nus
+            plen = 0
+            walk { close when SUSED[o + plen] == 0  plen += 1 }
+            when plen == dl + ln {
+              same = 1
+              walk j from 0 to plen { when SUSED[o + j] != SUP[j] { same = 0  close } }
+              when same == 1 { seen = 1 }
+            }
+            o += plen + 1
+          }
+          when seen == 0 {
+            walk j from 0 to dl + ln + 1 { SUSED[nus + j] = SUP[j] }
+            nus += dl + ln + 1
+            take SUF from path SUP
+            make SGROW nn + #SUF + 1 + #SAS
+            walk j from 0 to nn { SGROW[j] = SNEW[j] }
+            swap SNEW SGROW
+            walk j from 0 to #SUF { SNEW[nn + j] = SUF[j] }
+            nn += #SUF
+            SNEW[nn] = 10
+            nn += 1
+          }
+          changed = 1
+        } else {
+          when nn + (le - ls) + 1 > #SNEW {
+            make SGROW 2 * #SNEW + (le - ls) + 2
+            walk j from 0 to nn { SGROW[j] = SNEW[j] }
+            swap SNEW SGROW
+          }
+          walk j from ls to le { SNEW[nn + j - ls] = SAS[j] }
+          nn += le - ls
+          when q < #SAS { SNEW[nn] = 10  nn += 1 }
+        }
+        ls = q + 1
+      }
+    }
+    make SAS nn
+    walk j from 0 to nn { SAS[j] = SNEW[j] }
+    close when changed == 0
+  }
+}
+
 ; ---- the program ----
 do base_start
 name SAH from arg 1
@@ -364,6 +450,7 @@ make SAO #SAT + 1
 walk j from 0 to #SAT { SAO[j] = SAT[j] }
 SAO[#SAT] = 0
 take SAS from path SAO
+do sa_use
 name SAT from arg 3
 make SAO #SAT + 1
 walk j from 0 to #SAT { SAO[j] = SAT[j] }

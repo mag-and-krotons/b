@@ -11,9 +11,11 @@
 ;   sa_turn                      registers sa_i .. sa_i + 3, a twist (1, zeta, zeta^2, zeta^3), times zeta
 ;   sa_say                       register sa_i written in decimal (a - before it when below home)
 ;   sa_read  sa_write            a text from / to the file of argument sa_n, the cells from register sa_j
-;   sa_readp sa_writep           the same for a file of positions: each cell its 8 bands, as they are
+;   sa_readp sa_writep           a file of positions: each value as how many bands it has, then those bands, a pair
+;                                in 4 bits
 ;   sa_load  sa_store            register sa_k := cell (register sa_j); cell (register sa_j) := register sa_i
 ;   sa_bands                     register sa_i closed at sa_n bands
+;   sa_high                      register sa_i without its lowest sa_n bands
 use "base.b"
 
 whole SR u8         ; the registers: 64 bands each
@@ -212,6 +214,14 @@ act sa_bands {  ; register sa_i closed at sa_n bands: what lies above them, drop
     when n == 0 { SS[sa_i] = 0 }
   }
 }
+act sa_high {  ; register sa_i without its lowest sa_n bands
+  shares sa_i sa_n
+  n = SN[sa_i]
+  when n <= sa_n { SN[sa_i] = 0  SS[sa_i] = 0 } else {
+    walk j from sa_n to n { SR[64 * sa_i + j - sa_n] = SR[64 * sa_i + j] }
+    SN[sa_i] = n - sa_n
+  }
+}
 act sa_path {  ; SFP: program argument sa_n, and a 0
   shares sa_n
   name SFQ from arg sa_n
@@ -262,27 +272,55 @@ act sa_write {  ; the cells from (register sa_j), (register sa_i) of them, to th
   do sa_path
   give SFA n to path SFP
 }
-act sa_readp {  ; a file of positions (each cell its 8 bands, a pair a byte) into the cells from (register sa_j) on;
-  ; register sa_k: how many cells
+act sa_readp {  ; a file of positions into the cells from (register sa_j) on; register sa_k: how many values.
+  ; A pair is 4 bits: two to a byte, the low half first. Each value: how many bands it has (a pair, that many steps
+  ; from home), then its bands, the lowest first; 15 (no pair) after the last, when a half byte is left over
   shares na nb nr sa_at sa_j sa_k sa_n sc0 vd
+  local q n c nn x
   do sa_path
   take SFA from path SFP
   do sa_addr
-  when sa_at + #SFA / 8 > #MEM / 8 { say "sa: more positions than the cells\n"  end 1 }
-  walk p from 0 to #SFA { MEM[8 * sa_at + p] = SFA[p] }
-  sc0 = #SFA / 8  do sa_count
+  nn = 2 * #SFA
+  q = 0
+  c = 0
+  walk {
+    close when q >= nn
+    x = (SFA[q >> 1] >> (4 * (q & 1))) & 15
+    close when x == 15
+    n = PS[x]
+    when n > 8 or q + 1 + n > nn { say "sa: not a file of positions\n"  end 1 }
+    when sa_at + c >= #MEM / 8 { say "sa: more positions than the cells\n"  end 1 }
+    walk m from 0 to 8 { MEM[8 * (sa_at + c) + m] = PC[0] }
+    walk m from 0 to n { MEM[8 * (sa_at + c) + m] = (SFA[(q + 1 + m) >> 1] >> (4 * ((q + 1 + m) & 1))) & 15 }
+    q += 1 + n
+    c += 1
+  }
+  sc0 = c  do sa_count
 }
-act sa_writep {  ; the cells from (register sa_j), (register sa_i) of them, to the file named by argument sa_n, as they are
+act sa_writep {  ; the cells from (register sa_j), (register sa_i) of them, to the file named by argument sa_n, as
+  ; positions: each value as how many bands it has (a pair), then those bands; two pairs to a byte
   shares sa_at sa_i sa_j sa_n
-  local n a0
+  local n a0 q b k
   a0 = sa_j
   sa_j = sa_i
   do sa_addr
   n = sa_at
   sa_j = a0
   do sa_addr
-  make SFA 8 * n
-  walk p from 0 to 8 * n { SFA[p] = MEM[8 * sa_at + p] }
+  make SFA (9 * n + 2) / 2
+  q = 0
+  walk p from 0 to n {
+    b = 8 * (sa_at + p)
+    k = 8
+    walk { close when k == 0  close when MEM[b + k - 1] != PC[0]  k -= 1 }
+    SFA[q >> 1] = SFA[q >> 1] | (PC[k] << (4 * (q & 1)))
+    q += 1
+    walk m from 0 to k {
+      SFA[q >> 1] = SFA[q >> 1] | (MEM[b + m] << (4 * (q & 1)))
+      q += 1
+    }
+  }
+  when (q & 1) == 1 { SFA[q >> 1] = SFA[q >> 1] | (15 << 4)  q += 1 }
   do sa_path
-  give SFA 8 * n to path SFP
+  give SFA q / 2 to path SFP
 }

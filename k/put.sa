@@ -1,0 +1,61 @@
+; put: a text held in a store, unless its name is held already.   put STORE TEXT STORE-AFTER
+; A store is a file of positions: for each text, its name (its lowest 8 bands, then the rest), its length, its symbols.
+; The cells: the store from 0, the text from 1500000.
+        SET R15 0
+        READP R1 R15 1          ; the store: R1 values
+        SET R10 1500000
+        READ R11 R10 2          ; the text: R11 symbols
+        DO name
+        MOVE R12 R3             ; its name
+        MOVE R13 R3
+        BANDS R13 8             ; low
+        MOVE R14 R3
+        HIGH R14 8              ; high
+        SET R0 0
+scan:   SAME R0 R1 notheld
+        SET R5 3
+        ADD R5 R0 R5
+        BEFORE R1 R5 broken
+        LOAD R5 R0
+        STEP R0
+        LOAD R6 R0
+        STEP R0
+        LOAD R7 R0
+        STEP R0
+        SAME R5 R13 lowsame
+        JUMP skip
+lowsame: SAME R6 R14 held
+skip:   ADD R0 R0 R7
+        BEFORE R1 R0 broken
+        JUMP scan
+broken: SAYT "the store cannot be read to its end: nothing put\n"
+        END
+held:   SAYT "held already: "
+        SAY R12
+        SAYT "\n"
+        SET R15 0
+        WRITEP R1 R15 3
+        END
+notheld:
+        STORE R13 R1
+        STEP R1
+        STORE R14 R1
+        STEP R1
+        STORE R11 R1
+        STEP R1
+        SET R4 0
+        HOME R11 copied
+copy:   ADD R5 R10 R4
+        LOAD R5 R5
+        STORE R5 R1
+        STEP R1
+        WALK R4 R11 copy
+copied: SET R15 0
+        WRITEP R1 R15 3
+        SAYT "held: "
+        SAY R12
+        SAYT " ("
+        SAY R11
+        SAYT " symbols)\n"
+        END
+USE "name.sa"

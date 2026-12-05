@@ -556,12 +556,12 @@ walk wt from 0 to 4 {
 }
 say "on the assembly: texts in and out (turned around twice, the same); where a text stands, the same as band.b's walk\n"
 ; a text's remainder against a held text, on the assembly, and the text again from the remainder alone
-do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "tests/rem.sa"  do arg_t  text T "remsa"  do arg_w
+do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "k/rem.sa"  do arg_t  text T "remsa"  do arg_w
 text T "o.rsa"  do wpath_o  do go
-when st != 0 { text T "sa did not assemble tests/rem.sa"  do bad }
-do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "tests/unrem.sa"  do arg_t  text T "unremsa"  do arg_w
+when st != 0 { text T "sa did not assemble k/rem.sa"  do bad }
+do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "k/unrem.sa"  do arg_t  text T "unremsa"  do arg_w
 text T "o.ursa"  do wpath_o  do go
-when st != 0 { text T "sa did not assemble tests/unrem.sa"  do bad }
+when st != 0 { text T "sa did not assemble k/unrem.sa"  do bad }
 ; an edited text: sa.b with a line in 40 changed
 text T "sa.b"  do lit_pp  take F1 from path PP
 make F2 #F1 + #F1 / 4 + 64
@@ -602,6 +602,63 @@ walk rt from 0 to 4 {
   when sm == 0 { text T "rem.sa: a text did not come back whole from its remainder"  do bad }
 }
 say "on the assembly: a text's remainder against a held text, and the text again from it alone, whole (an edited text, a text against itself, unrelated texts, the empty text)\n"
+; the store on the assembly: texts put in one order and in another hold the same state; a text held already is not
+; put again; an altered symbol, that text not held; a store that cannot be read to its end, nothing put in it
+do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "k/put.sa"  do arg_t  text T "kput"  do arg_w
+text T "o.kp"  do wpath_o  do go
+when st != 0 { text T "sa did not assemble k/put.sa"  do bad }
+do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "k/look.sa"  do arg_t  text T "klook"  do arg_w
+text T "o.kl"  do wpath_o  do go
+when st != 0 { text T "sa did not assemble k/look.sa"  do bad }
+walk ko from 0 to 2 {
+  walk kt from 0 to 4 {
+    ; first order: band.b, base.b, README.md, band.b again; the second: README.md, band.b, base.b, README.md again
+    kf = kt
+    when ko == 1 { kf = (kt + 2) % 3 }
+    when kt == 3 { kf = 0  when ko == 1 { kf = 2 } }
+    when kf == 0 { text F4 "band.b" } else when kf == 1 { text F4 "base.b" } else { text F4 "README.md" }
+    do sb0  text T "kput"  do arg_w
+    when kt == 0 { text T "empty0" } else when kt == 1 { text T "ks1" } else when kt == 2 { text T "ks2" } else { text T "ks3" }
+    do arg_w
+    make T #F4  walk j from 0 to #F4 { T[j] = F4[j] }  do arg_t
+    when kt == 0 { text T "ks1" } else when kt == 1 { text T "ks2" } else when kt == 2 { text T "ks3" } else { text T "ks4" }
+    do arg_w
+    text T "o.kpt"  do wpath_o  do go
+    when st != 0 { text T "put.sa did not put"  do bad }
+    when kt == 3 {
+      text T "o.kpt"  do wpath  take KT0 from path PP
+      when #KT0 < 5 or KT0[0] != 104 or KT0[5] != 97 { text T "put.sa: a text held already was put again"  do bad }
+      text T "ks3"  do wpath  text T "ks4"  do wpath_q  do same_pq
+      when sm == 0 { text T "put.sa: a text held already changed the store"  do bad }
+    }
+  }
+  do sb0  text T "klook"  do arg_w  text T "ks3"  do arg_w
+  when ko == 0 { text T "look1" } else { text T "look2" }
+  do wpath_o  do go
+}
+text T "look1"  do wpath  text T "look2"  do wpath_q  do same_pq
+when sm == 0 { text T "look.sa: the same texts put in another order gave another state"  do bad }
+text T "look1"  do wpath  take KT0 from path PP
+when #KT0 < 2 or KT0[0] != 51 or KT0[1] != 32 { text T "look.sa: the store does not hold the three texts put in it"  do bad }
+; a symbol altered in the store's middle text: it is not held; then the store cut short: nothing put in it
+text T "ks3"  do wpath  take F1 from path PP
+make F2 #F1
+walk j from 0 to #F1 { F2[j] = F1[j] }
+; two positions in it change places (each still a position): the first byte past the middle whose two differ
+kq = #F1 / 2
+walk { close when kq >= #F1 - 1  close when (F2[kq] >> 4) != (F2[kq] & 15) and (F2[kq] >> 4) != 15 and (F2[kq] & 15) != 15  kq += 1 }
+F2[kq] = (F2[kq] >> 4) | ((F2[kq] & 15) << 4)
+text T "ks5"  do wpath  give F2 #F2 to path PP
+do sb0  text T "klook"  do arg_w  text T "ks5"  do arg_w  text T "look3"  do wpath_o  do go
+text T "look3"  do wpath  take KT0 from path PP
+nl = 0  walk j from 0 to #KT0 { when KT0[j] == 10 { nl += 1 } }
+when #KT0 < 1 or KT0[0] == 51 or nl != 2 { text T "look.sa: an altered text was held"  do bad }
+text T "ks6"  do wpath  give F2 #F2 / 3 to path PP
+do sb0  text T "kput"  do arg_w  text T "ks6"  do arg_w  text T "sa.b"  do arg_t  text T "ks7"  do arg_w
+text T "o.kb"  do wpath_o  do go
+text T "o.kb"  do wpath  take KT0 from path PP
+when #KT0 < 10 or KT0[0] != 116 or KT0[4] != 115 { text T "put.sa: a store that cannot be read to its end was put in"  do bad }
+say "the store on the assembly: texts named by where their symbols stand, the same state in either order; a text held already not put again; an altered text not held; a broken store not put in\n"
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
 
 ; ==== 3. a store of the repository's own texts ====
