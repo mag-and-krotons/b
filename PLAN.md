@@ -16,3 +16,9 @@ Rebuilt from the structure (done, 2026-12-04):
 
 Found in B on the way, and fixed: a file used twice was taken twice (now once in a program); a whole taken from a file
 followed the file when it was written after (now it holds its own bytes).
+
+The structure is the base (2026-12-05): values band upon band, each position its (place, quarter) pair, every
+operation taken from the band by walking it (`base.b`); the structure's assembly on it (`sa.b`, `sart.b`): registers of
+such values with a side, STEP, ADD, TAKE, TIMES, TURN (ζ), HOME, BEFORE, SAME, WALK. Next: what is built on the
+assembly, directly.
+Found in B on the way, and fixed: an act or a whole named twice is now refused.

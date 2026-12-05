@@ -1,9 +1,10 @@
 ; self: B checked by itself, with nothing but this repository and bin/b (run from the repository: bin/b tests/self.b
 ; self && ./self). Every program it checks, it builds with bin/b and runs itself; every file it compares, it reads.
 ;   1. B rebuilds itself: bin/b builds b.b, that builds b.b again: the same bytes, and they are bin/b.
-;   2. The language: first.b (every act once), names.b (an act's names are its own), names_bad.b and names_early.b
-;      (refused), once.b (a file used again, taken once), own.b (a whole taken from a file is its own); B on Linux
-;      (under.b); the structure (band.b); the base (base.b: values on the structure, by its own laws).
+;   2. The language: first.b (every act once), names.b (an act's names are its own), names_bad.b, names_early.b
+;      and twice_bad.b (refused), once.b (a file used again, taken once), own.b (a whole taken from a file is its own); B on Linux
+;      (under.b); the structure (band.b); the base (base.b: values on the structure, by its own laws); the
+;      structure's assembly (sa.b: tests/first.sa, as it must give).
 ;   3. A store of the repository's own texts: named by where their symbols stand, the same twice; one altered, not held.
 ;   4. Remainders: every text against all the others, made again from its remainder alone, whole.
 ;   5. Two nodes meeting: one state, every text the same in both; a text under a name it does not give, never held.
@@ -495,7 +496,10 @@ when st == 0 { text T "names_bad.b: a late share was not refused"  do bad }
 do sb0  text T "bin/b"  do arg_t  text T "tests/names_early.b"  do arg_t  text T "ne"  do arg_w
 text T "o.ne"  do wpath_o  do go
 when st == 0 { text T "names_early.b: an own name read before it is written was not refused"  do bad }
-say "the language: every act once as it must be (a program run, its status and output read back); an act's names are its own; a late share, and an own name read before it is written, refused\n"
+do sb0  text T "bin/b"  do arg_t  text T "tests/twice_bad.b"  do arg_t  text T "tb"  do arg_w
+text T "o.tb"  do wpath_o  do go
+when st == 0 { text T "twice_bad.b: an act named twice was not refused"  do bad }
+say "the language: every act once as it must be (a program run, its status and output read back); an act's names are its own; a late share, an own name read before it is written, and an act named twice, refused\n"
 text T "tests/band"  do build
 do sb0  text T "band"  do arg_w  text T "band.out"  do wpath_o  do go
 text T "band.out"  do wpath  text T "tests/band.expected"  do lit_pq  do same_pq
@@ -518,6 +522,16 @@ do sb0  text T "base"  do arg_w  text T "base.out"  do wpath_o  do go
 text T "base.out"  do wpath  text T "tests/base.expected"  do lit_pq  do same_pq
 when sm == 0 { text T "base.b: values on the structure do not keep its laws"  do bad }
 say "the base: values band upon band, each position its pair; adding, taking away, times and decimal, by the structure's own laws\n"
+do sb0  text T "bin/b"  do arg_t  text T "sa.b"  do arg_t  text T "sa"  do arg_w
+text T "o.sa"  do wpath_o  do go
+when st != 0 { text T "sa did not build"  do bad }
+do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "tests/first.sa"  do arg_t  text T "firstsa"  do arg_w
+text T "o.fsa"  do wpath_o  do go
+when st != 0 { text T "sa did not assemble tests/first.sa"  do bad }
+do sb0  text T "firstsa"  do arg_w  text T "firstsa.out"  do wpath_o  do go
+text T "firstsa.out"  do wpath  text T "tests/first.sa.expected"  do lit_pq  do same_pq
+when sm == 0 { text T "first.sa: the structure's assembly did not give what it must"  do bad }
+say "the structure's assembly: sa builds tests/first.sa (factorials to 30, F(100), sides below home, the twist home at 12), as it must\n"
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
 
 ; ==== 3. a store of the repository's own texts ====

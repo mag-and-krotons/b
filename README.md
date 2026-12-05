@@ -5,6 +5,7 @@ B and build B (`bin/b`), and its programs talk to Linux directly, with no other 
 
     bin/b PROGRAM.b PROGRAM                         # B -> B assembly -> machine code, in one B program
     bin/b bcc.b bcc && ./bcc PROGRAM.b PROGRAM.s    # the B assembly itself, to read (bas.b assembles it alone)
+    bin/b sa.b sa && ./sa . PROGRAM.sa PROGRAM      # the structure's assembly into machine code
     bin/b tests/self.b self && ./self               # B checked by itself: nothing but bin/b and this repository
 
 ## The language
@@ -26,6 +27,27 @@ and it rebuilds itself to the same bytes. `bin/b` is B's only seed.
 - `grow.b`: the same, the whole growing as it reads.
 - `know.b`: what is held, on the structure: a text read against it, known where one symbol stands, new where nothing closes.
 - `ask.b`: where a text stands in what is held: its parts standing one after another, and what follows there.
+
+## The base (`base.b`)
+
+The structure is the base. A position on the band is its place (of 3) and its quarter (of 4), held together as one
+pair, closing at 12; a value is positions band upon band, the lowest first, a lap carried onto the next band at each
+closing. Every operation is taken from the band by walking it from home, never from binary arithmetic: the step and
+its lap; adding (one pair walked the other's steps on); taking away (the rest of the lap added); times (one pair
+walked the other's times); the order of the band. Values add, take away, multiply, keep their order, and are read and
+written in decimal through these alone (`tests/base.b`: on 3000 pairs of values, every law holds).
+
+## The structure's assembly (`sa.b`, `sart.b`)
+
+Instructions on 16 registers, each a value band upon band with its side (at home and above, or below):
+
+    SET R n   MOVE R A   STEP R   ADD R A B   TAKE R A B   TIMES R A B   TURN R
+    HOME A L   BEFORE A B L   SAME A B L   WALK R N L   JUMP L   L:   SAY A   SAYT "text"   END
+
+`TURN R` turns the twist held in R .. R+3 (over 1, ζ, ζ², ζ³) by ζ, with ζ⁴ = ζ² − 1. `sa` turns a program into
+machine code: its jumps are the machine's, its operations the base's (the runtime `sart.b`, compiled by B's own
+compiler), both assembled by B's assembler. `tests/first.sa`: factorials to 30!, F(100), values below home, and the
+twist home after 12 turns (ζ⁶ = −1).
 
 ## What a node holds (`hold.b`)
 

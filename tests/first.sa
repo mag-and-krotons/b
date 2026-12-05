@@ -1,0 +1,84 @@
+; first: the structure's assembly, every instruction once and more: factorials, the Fibonacci walk, laps
+        SAYT "factorials:\n"
+        SET R1 1          ; n
+        SET R2 1          ; n!
+        SET R3 31         ; up to 30
+fact:   TIMES R2 R2 R1
+        SAY R1
+        SAYT "! = "
+        SAY R2
+        SAYT "\n"
+        WALK R1 R3 fact
+        SAYT "Fibonacci:\n"
+        SET R4 0          ; F(k)
+        SET R5 1          ; F(k + 1)
+        SET R6 0          ; k
+        SET R7 100
+fib:    ADD R8 R4 R5
+        MOVE R4 R5
+        MOVE R5 R8
+        WALK R6 R7 fib
+        SAYT "F(100) = "
+        SAY R4
+        SAYT "\n"
+        ; taking away: F(101) - F(100) is F(99), and F(99) + F(100) is F(101) again
+        TAKE R9 R5 R4
+        ADD R10 R9 R4
+        SAME R10 R5 same
+        SAYT "taking away did not come back\n"
+        JUMP done
+same:   SAYT "F(99) = F(101) - F(100) = "
+        SAY R9
+        SAYT "\n"
+        ; a band closes at 12: eleven steps from 1, home of its band, one lap up
+        SET R10 1
+        SET R11 0
+        SET R12 11
+laps:   STEP R10
+        WALK R11 R12 laps
+        SAYT "1 and 11 steps: "
+        SAY R10
+        SAYT "\n"
+        SET R13 0
+        HOME R13 home
+        SAYT "0 is not at home\n"
+home:   BEFORE R4 R5 order
+        SAYT "the order is wrong\n"
+order:  SAYT "F(100) before F(101)\n"
+        ; sides: below home and back
+        SET R1 -7
+        SET R2 5
+        ADD R3 R1 R2
+        SAYT "-7 + 5 = "
+        SAY R3
+        TIMES R3 R1 R1
+        SAYT ", -7 * -7 = "
+        SAY R3
+        TAKE R3 R2 R1
+        SAYT ", 5 - -7 = "
+        SAY R3
+        SAYT "\n"
+        BEFORE R1 R2 below
+        SAYT "the order below home is wrong\n"
+below:  ; the twist: (1, 0, 0, 0) turned; a quarter at 3, a half at 6, home at 12
+        SET R12 1
+        SET R13 0
+        SET R14 0
+        SET R15 0
+        SET R0 0
+        SET R1 12
+turns:  TURN R12
+        STEP R0
+        SAYT "zeta^"
+        SAY R0
+        SAYT ": "
+        SAY R12
+        SAYT " "
+        SAY R13
+        SAYT " "
+        SAY R14
+        SAYT " "
+        SAY R15
+        SAYT "\n"
+        BEFORE R0 R1 turns
+done:   END

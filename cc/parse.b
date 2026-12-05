@@ -188,11 +188,13 @@ act p_stmt {
         when a == 54 and b == 52 { v = 8 }
       }
       when v == 0 { say "line ", line, ": a whole holds u8, u16, u32 or u64\n"  end 1 }
+      when WW[w] != 0 { say "line ", line, ": a whole named twice\n"  end 1 }
       WW[w] = v
       rn = 0
     } else when k == 1 {                                ; act NAME { }
       do take_name  w = sym
       when curact > 0 { say "line ", line, ": an act inside an act\n"  end 1 }
+      when ACTOF[w] != 0 { when ACTBODY[ACTOF[w] - 1] != 0 { say "line ", line, ": an act named twice\n"  end 1 } }
       when ACTOF[w] == 0 {
         ACTSYM[nacts] = w
         ACTLS[nacts] = nalp

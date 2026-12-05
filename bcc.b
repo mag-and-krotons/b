@@ -17,7 +17,7 @@
 ;   walk { }                      a walk without a position, until it closes
 ;   close   close when C          leave the innermost walk           next: go on to its next step
 ;   when C { } [else { }]
-;   act NAME { }   do NAME        a named act, done where it is named
+;   act NAME { }   do NAME        a named act, done where it is named (an act or a whole named twice is refused)
 ;   shares X Y ...                first in an act: the program's names it uses; every other name in an act is its own,
 ;                                 held for each doing of it (so an act may do itself), and no other act's; it starts at
 ;                                 0 each time the act is done; an act that reads one of its own names never written, or

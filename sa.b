@@ -1,0 +1,371 @@
+; sa: the structure's assembly. A program is instructions on 16 registers (R0 .. R15), each a value held band upon
+; band on the structure (base.b); every operation is the base's own. sa turns it into machine code: the program's
+; jumps are the machine's, its operations the runtime's (sart.b, compiled by B's own compiler), both assembled by B's
+; assembler. Nothing else takes part.
+;   sa HOME PROGRAM.sa PROGRAM        (HOME: where base.b and sart.b are)
+;
+;   SET R n          R := n (decimal, a - before it below home), put on the structure as the program is assembled
+;   MOVE R A         R := A
+;   STEP R           R one step on (a lap carried)
+;   Each value has its side: at home and above, or below (SET R -n)
+;   ADD R A B        R := A + B          TAKE R A B   R := A - B          TIMES R A B   R := A * B
+;   TURN R           the twist R, R+1, R+2, R+3 (over 1, zeta, zeta^2, zeta^3; zeta^4 = zeta^2 - 1) turned by zeta
+;   HOME A L         to L if A is at home                  BEFORE A B L   to L if A comes before B
+;   SAME A B L       to L if A and B are the same          WALK R N L     R one step on; back to L while R is before N
+;   JUMP L           to L          L:   a place in the program
+;   SAY A            A written in decimal                  SAYT "text"    the text (\n a new line)
+;   END              the end
+; Comments start with ';'.
+use "base.b"
+use "cc/front.b"
+use "cc/parse.b"
+use "cc/gen.b"
+use "cc/stmt.b"
+use "cc/acts.b"
+use "as/defs.b"
+
+whole SAH u8        ; where base.b and sart.b are
+whole SAS u8        ; the program's text
+whole SAO u8        ; where the program goes, and a 0
+whole ASB u8        ; the assembly written
+whole SAT u8        ; a piece of it
+whole SKO u64       ; this line's tokens: where each begins, how long
+whole SKL u64
+whole SAD u8        ; the texts SAYT writes, one after another; where each begins, how long
+whole SDO u64
+whole SDL u64
+whole SAD2 u8        ; a name, kept while CALL is written
+
+act a_t {  ; SAT appended
+  shares nas
+  walk j from 0 to #SAT { ASB[nas + j] = SAT[j] }
+  nas += #SAT
+}
+act a_n {  ; an, in decimal
+  shares an nas
+  v = an
+  nd = 0
+  make SAT 24
+  walk { SAT[nd] = 48 + v % 10  nd += 1  v = v / 10  close when v == 0 }
+  walk j from 0 to nd { ASB[nas + j] = SAT[nd - 1 - j] }
+  nas += nd
+}
+act a_nl {
+  shares nas
+  ASB[nas] = 10
+  nas += 1
+}
+act a_line {  ; SAT and the line's end
+  shares nas
+  do a_t
+  do a_nl
+}
+act a_tok {  ; token at, as it is written
+  shares at nas
+  walk j from 0 to SKL[at] { ASB[nas + j] = SAS[SKO[at] + j] }
+  nas += SKL[at]
+}
+act a_label {  ; "Sl_" and the label token at
+  shares at nas
+  text SAT "Sl_"  do a_t
+  do a_tok
+}
+act sa_err {  ; what cannot be read, on which line
+  shares sline
+  say "sa: line ", sline, ": ", raw SAT #SAT, "\n"
+  end 1
+}
+act sreg {  ; rg: the register token at names (R0 .. R15)
+  shares at rg sline
+  rg = 16
+  when SKL[at] >= 2 and SKL[at] <= 3 and SAS[SKO[at]] == 82 {
+    v = 0
+    ok = 1
+    walk j from 1 to SKL[at] { c = SAS[SKO[at] + j]  when c < 48 or c > 57 { ok = 0 }  v = v * 10 + c - 48 }
+    when ok == 1 and v < 16 { rg = v }
+  }
+  when rg == 16 { text SAT "a register is R0 .. R15"  do sa_err }
+}
+act want {  ; this line has wn tokens
+  shares nst sline wn
+  when nst != wn { text SAT "not the right number of things on this line"  do sa_err }
+}
+act set_i {  ; the runtime's sa_i := rg
+  shares an nas rg
+  text SAT "SET r0 "  do a_t  an = rg  do a_n  do a_nl
+  text SAT "STORE8 - - 1 V_sa_i r0"  do a_line
+}
+act set_k {
+  shares an nas rg
+  text SAT "SET r0 "  do a_t  an = rg  do a_n  do a_nl
+  text SAT "STORE8 - - 1 V_sa_k r0"  do a_line
+}
+act set_j {
+  shares an nas rg
+  text SAT "SET r0 "  do a_t  an = rg  do a_n  do a_nl
+  text SAT "STORE8 - - 1 V_sa_j r0"  do a_line
+}
+act call_t {  ; CALL A_ and SAT's name
+  shares nas
+  make SAD2 #SAT
+  walk j from 0 to #SAT { SAD2[j] = SAT[j] }
+  text SAT "CALL A_"  do a_t
+  make SAT #SAD2
+  walk j from 0 to #SAD2 { SAT[j] = SAD2[j] }
+  do a_line
+}
+
+act jump_f {  ; to label token at when sa_f is fv
+  shares an at fv nas
+  text SAT "LOAD8 r0 - - 1 V_sa_f"  do a_line
+  text SAT "CMPI r0 "  do a_t  an = fv  do a_n  do a_nl
+  text SAT "JE "  do a_t  do a_label  do a_nl
+}
+
+act line_tokens {  ; SAS[ls0 .. le0): its tokens (a "text" one token, its quotes kept); a ';' outside quotes ends it
+  shares le0 ls0 nst
+  nst = 0
+  q = ls0
+  walk {
+    close when q >= le0
+    c = SAS[q]
+    when c == 59 { close }
+    when c == 32 or c == 9 or c == 13 { q += 1  next }
+    st = q
+    when c == 34 {
+      q += 1
+      walk { close when q >= le0  when SAS[q] == 92 { q += 2  next }  close when SAS[q] == 34  q += 1 }
+      q += 1
+    } else {
+      walk { close when q >= le0  c = SAS[q]  close when c == 32 or c == 9 or c == 13 or c == 59  q += 1 }
+    }
+    SKO[nst] = st
+    SKL[nst] = q - st
+    nst += 1
+  }
+}
+
+act tok_is {  ; sti: token at is the text in SAT
+  shares at sti
+  sti = 0
+  when SKL[at] == #SAT {
+    sti = 1
+    walk j from 0 to #SAT { when SAS[SKO[at] + j] != SAT[j] { sti = 0  close } }
+  }
+}
+
+act sa_line {  ; the instruction on this line
+  shares an at fv le0 ls0 na nas nb nr nsd nsdt nst ntx rg sline sti vd wn
+  local op a b d ins sg o
+  do line_tokens
+  when nst > 0 {
+    at = 0
+    ; a place: name:, and what follows it on the line
+    when SAS[SKO[0] + SKL[0] - 1] == 58 {
+      SKL[0] -= 1
+      do a_label
+      ASB[nas] = 58
+      nas += 1
+      do a_nl
+      walk k from 1 to nst { SKO[k - 1] = SKO[k]  SKL[k - 1] = SKL[k] }
+      nst -= 1
+    }
+    when nst > 0 {
+      ; which instruction: its name, read once
+      ins = 0
+      at = 0
+      text SAT "SET"  do tok_is  when sti == 1 { ins = 1 }
+      text SAT "MOVE"  do tok_is  when sti == 1 { ins = 2 }
+      text SAT "STEP"  do tok_is  when sti == 1 { ins = 3 }
+      text SAT "ADD"  do tok_is  when sti == 1 { ins = 4 }
+      text SAT "TAKE"  do tok_is  when sti == 1 { ins = 5 }
+      text SAT "TIMES"  do tok_is  when sti == 1 { ins = 6 }
+      text SAT "HOME"  do tok_is  when sti == 1 { ins = 7 }
+      text SAT "BEFORE"  do tok_is  when sti == 1 { ins = 8 }
+      text SAT "SAME"  do tok_is  when sti == 1 { ins = 9 }
+      text SAT "WALK"  do tok_is  when sti == 1 { ins = 10 }
+      text SAT "JUMP"  do tok_is  when sti == 1 { ins = 11 }
+      text SAT "SAY"  do tok_is  when sti == 1 { ins = 12 }
+      text SAT "SAYT"  do tok_is  when sti == 1 { ins = 13 }
+      text SAT "END"  do tok_is  when sti == 1 { ins = 14 }
+      text SAT "TURN"  do tok_is  when sti == 1 { ins = 15 }
+      when ins == 0 { text SAT "no such instruction"  do sa_err }
+      when ins == 1 {
+        wn = 3  do want
+        at = 1  do sreg  d = rg
+        ; n on the structure: its bands, read by the base; a - before it, below home
+        sg = 0
+        o = SKO[2]
+        ntx = SKL[2]
+        when SAS[o] == 45 { sg = 1  o += 1  ntx -= 1 }
+        when ntx == 0 { text SAT "SET takes a decimal number"  do sa_err }
+        walk j from 0 to ntx { VTX[j] = SAS[o + j]  when VTX[j] < 48 or VTX[j] > 57 { text SAT "SET takes a decimal number"  do sa_err } }
+        do v_read
+        when na == 0 { sg = 0 }
+        when na > 64 { text SAT "a value of more than 64 bands"  do sa_err }
+        text SAT "LOAD8 r11 - - 1 V_B_SR"  do a_line
+        walk j from 0 to na {
+          text SAT "SET r0 "  do a_t  an = VA[j]  do a_n  do a_nl
+          text SAT "STORE1 r11 - 1 "  do a_t  an = 64 * d + j  do a_n  text SAT " r0"  do a_line
+        }
+        text SAT "LOAD8 r11 - - 1 V_B_SN"  do a_line
+        text SAT "SET r0 "  do a_t  an = na  do a_n  do a_nl
+        text SAT "STORE8 r11 - 1 "  do a_t  an = 8 * d  do a_n  text SAT " r0"  do a_line
+        text SAT "LOAD8 r11 - - 1 V_B_SS"  do a_line
+        text SAT "SET r0 "  do a_t  an = sg  do a_n  do a_nl
+        text SAT "STORE1 r11 - 1 "  do a_t  an = d  do a_n  text SAT " r0"  do a_line
+      }
+      when ins == 2 {
+        wn = 3  do want
+        at = 2  do sreg  do set_i
+        at = 1  do sreg  do set_k
+        text SAT "sa_move"  do call_t
+      }
+      when ins == 3 {
+        wn = 2  do want
+        at = 1  do sreg  do set_i  text SAT "sa_step"  do call_t
+      }
+      op = 0
+      when ins == 4 { op = 1 } else when ins == 5 { op = 2 } else when ins == 6 { op = 3 }
+      when op != 0 {
+        wn = 4  do want
+        at = 2  do sreg  do set_i
+        at = 3  do sreg  do set_j
+        at = 1  do sreg  do set_k
+        when op == 1 { text SAT "sa_add" } else when op == 2 { text SAT "sa_sub" } else { text SAT "sa_times" }
+        do call_t
+      }
+      when ins == 7 {
+        wn = 3  do want
+        at = 1  do sreg  do set_i  text SAT "sa_home"  do call_t
+        at = 2  fv = 1  do jump_f
+      }
+      op = 0
+      when ins == 8 { op = 1 } else when ins == 9 { op = 2 }
+      when op != 0 {
+        wn = 4  do want
+        at = 1  do sreg  do set_i
+        at = 2  do sreg  do set_j
+        text SAT "sa_cmp"  do call_t
+        at = 3  fv = 0  when op == 2 { fv = 1 }  do jump_f
+      }
+      when ins == 10 {
+        wn = 4  do want
+        at = 1  do sreg  do set_i  text SAT "sa_step"  do call_t
+        at = 2  do sreg  do set_j
+        text SAT "sa_cmp"  do call_t
+        at = 3  fv = 0  do jump_f
+      }
+      when ins == 11 {
+        wn = 2  do want
+        text SAT "JMP "  do a_t  at = 1  do a_label  do a_nl
+      }
+      when ins == 12 {
+        wn = 2  do want
+        at = 1  do sreg  do set_i  text SAT "sa_say"  do call_t
+      }
+      when ins == 13 {
+        wn = 2  do want
+        when SAS[SKO[1]] != 34 { text SAT "SAYT takes a text in quotes"  do sa_err }
+        ; its bytes, \n read as a new line, kept to be written as data
+        SDO[nsdt] = nsd
+        q = SKO[1] + 1
+        walk {
+          close when q >= SKO[1] + SKL[1] - 1
+          c = SAS[q]
+          when c == 92 {
+            q += 1
+            c = SAS[q]
+            when c == 110 { c = 10 } else when c == 116 { c = 9 }
+          }
+          SAD[nsd] = c
+          nsd += 1
+          q += 1
+        }
+        SDL[nsdt] = nsd - SDO[nsdt]
+        text SAT "SET r7 1"  do a_line
+        text SAT "SET r6 St"  do a_t  an = nsdt  do a_n  do a_nl
+        text SAT "SET r2 "  do a_t  an = SDL[nsdt]  do a_n  do a_nl
+        text SAT "SET r0 1"  do a_line
+        text SAT "SYS"  do a_line
+        nsdt += 1
+      }
+      when ins == 15 {
+        wn = 2  do want
+        at = 1  do sreg
+        when rg > 12 { text SAT "TURN takes R0 .. R12: the twist is it and the three after it"  do sa_err }
+        do set_i  text SAT "sa_turn"  do call_t
+      }
+      when ins == 14 {
+        wn = 1  do want
+        text SAT "SET r7 0"  do a_line  text SAT "SET r0 231"  do a_line  text SAT "SYS"  do a_line
+      }
+    }
+  }
+}
+
+; ---- the program ----
+do base_start
+name SAH from arg 1
+name SAT from arg 2
+make SAO #SAT + 1
+walk j from 0 to #SAT { SAO[j] = SAT[j] }
+SAO[#SAT] = 0
+take SAS from path SAO
+name SAT from arg 3
+make SAO #SAT + 1
+walk j from 0 to #SAT { SAO[j] = SAT[j] }
+SAO[#SAT] = 0
+make ASB 64 * #SAS + 4096
+make SKO 256
+make SKL 256
+make SAD #SAS + 1
+make SDO #SAS + 1
+make SDL #SAS + 1
+nas = 0
+nsd = 0
+nsdt = 0
+; the start: the runtime ready
+text SAT "STORE8 - - 1 V__sp r4"  do a_line
+text SAT "CALL A_sa_start"  do a_line
+sline = 1
+ls0 = 0
+walk q0 from 0 to #SAS + 1 {
+  when q0 == #SAS or SAS[q0] == 10 {
+    le0 = q0
+    do sa_line
+    sline += 1
+    ls0 = q0 + 1
+  }
+}
+; past the last line: the end
+text SAT "SET r7 0"  do a_line  text SAT "SET r0 231"  do a_line  text SAT "SYS"  do a_line
+; the texts SAYT writes
+walk t from 0 to nsdt {
+  text SAT "TEXT St"  do a_t  an = t  do a_n
+  text SAT " \""  do a_t
+  walk j from 0 to SDL[t] {
+    c = SAD[SDO[t] + j]
+    ASB[nas] = 92  ASB[nas + 1] = 120
+    d = c >> 4
+    when d < 10 { ASB[nas + 2] = 48 + d } else { ASB[nas + 2] = 87 + d }
+    d = c & 15
+    when d < 10 { ASB[nas + 3] = 48 + d } else { ASB[nas + 3] = 87 + d }
+    nas += 4
+  }
+  text SAT "\""  do a_line
+}
+
+; ---- the runtime, compiled by B ----
+make ARGP #SAH + 7
+walk j from 0 to #SAH { ARGP[j] = SAH[j] }
+text SAT "/sart.b"
+walk j from 0 to 7 { ARGP[#SAH + j] = SAT[j] }
+use "cc/main.b"
+
+; ---- both, assembled ----
+make ASRC nas + nout
+walk j from 0 to nas { ASRC[j] = ASB[j] }
+walk j from 0 to nout { ASRC[nas + j] = OUTB[j] }
+use "as/run.b"
+give ELF elfn to path SAO runnable

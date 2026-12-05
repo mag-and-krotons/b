@@ -13,7 +13,7 @@
 ;   v_write    VTX[0 .. ntx) := VA written in decimal
 
 whole PC u8         ; per n of the walk from home (0 .. 11): the pair there
-whole PN u8         ; per pair: how many steps from home it stands (the order of the band)
+whole PS u8         ; per pair: how many steps from home it stands (the order of the band)
 whole ST u8         ; per pair: the next pair, and 16 if the step comes home (a lap)
 whole AT u8         ; per pair a, pair b (a * 16 + b): a walked b's steps on: the pair, and 16 per lap
 whole MT u8         ; per pair a, pair b: b walked a's times from home: the pair, and the laps * 16
@@ -30,7 +30,7 @@ act base_start {  ; the band, walked once from home: everything after is read fr
   shares na nb nr
   local c p q a b s s0 t r laps
   make PC 12
-  make PN 16
+  make PS 16
   make ST 16
   make AT 256
   make MT 256
@@ -48,7 +48,7 @@ act base_start {  ; the band, walked once from home: everything after is read fr
   walk n from 0 to 12 {
     c = p | (q << 2)
     PC[n] = c
-    PN[c] = n
+    PS[c] = n
     when p == 2 { p = 0 } else { p += 1 }
     when q == 3 { q = 0 } else { q += 1 }
   }
@@ -204,8 +204,8 @@ act v_order {
   when na < nb { vo = 0 } else when na > nb { vo = 2 } else {
     walk k from 0 to na {
       j = na - 1 - k
-      when PN[VA[j]] < PN[VB[j]] { vo = 0  close }
-      when PN[VA[j]] > PN[VB[j]] { vo = 2  close }
+      when PS[VA[j]] < PS[VB[j]] { vo = 0  close }
+      when PS[VA[j]] > PS[VB[j]] { vo = 2  close }
     }
   }
 }
@@ -261,7 +261,7 @@ act v_write {  ; VA in decimal: divided by ten again and again, each time from t
       VQ[j] = PC[g]
     }
     dg = 0
-    when na > 0 { dg = PN[VA[0]] }
+    when na > 0 { dg = PS[VA[0]] }
     VD[nd] = 48 + dg
     nd += 1
     ; the quotient is the next dividend
