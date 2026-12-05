@@ -289,6 +289,51 @@ a term in 1/N² changing. `examples/ramanujan.expected` is what the program itse
 
 The boy was right. For Srinivasa Ramanujan, who knew infinity, from his countryman, Abhijit Singh.
 
+## Neither spooky nor a distance
+
+One construction is read by two observers half a lap apart. The pair is one band: the one who reads at a turn a, the
+other at a turn b, and ζ⁶ between them. The joint turn is J = ζ^(6+a−b). `examples/entangle.b` runs it on `band.b`,
+every number held exactly as (p + q√3)/d over the band's basis 1, z, z², z³.
+
+The reading is forced. Take any reading f of the band, a combination of the basis by whole numbers and their
+fractions. Equal contributions, f(ζ^k) = f(ζ^−k), and the half lap, f(1) = 1 and f(ζ⁶) = −1, fix f at every turn but
+30°: 1, 1/2, 0, −1/2, −1 (seven equations, rank 3 of 4; one value t = f(ζ) is left, and the turns 30°, 150°, 210°,
+330° stand as t or −t). The lap fixes t: the double turn of 30° is the turn of 60°, so 1/2 = 2t² − 1, t = ±√3/2, and
+the one that lies between f(1) = 1 and f(ζ²) = 1/2 is +√3/2. So f is Re J = (J + J̄)/2, each observer contributing
+half. For a reading real in J, E = A Re J + B Im J + C, the same premises leave A = 1, B = 0, C = 0. With each side's
+own reading 1/2 and ⟨xy⟩ = E, P(x, y) = (1 + xyE)/4 is the only solution. Then E(a, b) = −cos(a − b), exactly, at all
+144 pairs of settings on the twelfth-turns.
+
+CHSH over every choice of four settings on the band: the largest |S| is 1 + √3 ≈ 2.7321, reached by 288 of them (the
+first, a = 0°, a′ = 60°, b = 30°, b′ = 120°). Finer turns, run outside B, reach 2√2 ≈ 2.8284 (0°, 90°, 45°, 135°).
+Parts that each carry their own value (A = sign cos(λ − a), B = −sign cos(λ − b), with λ exact, then drawn on five
+seeds, and every way of carrying four answers of ±1) never pass 2: E is a straight line in a − b, not the cosine.
+Parts that each answer by chance give half the cosine, and a largest |S| of (1 + √3)/2.
+
+Each side's own reading is exactly 1/2 at all 144 pairs, whatever the other chooses: nothing passes between them. E
+depends only on a − b and on the half lap; no distance enters. E is there only when the two records are joined, the
+record of the whole arrangement. One record alone is the half reading: + or − at 1/2, with no E in it.
+
+Moving the half lap by 30° or 60° only turns the cosine; the largest |S| stays 1 + √3. Unequal shares, 3/4 and 1/4,
+bend E away from a function of a − b, move each side's own reading off 1/2, and lower the largest |S| to 3√3/2 on the
+twelfth-turns (√7 on finer turns, outside B); a share of 1 leaves |S| = 2.
+
+    bin/b examples/entangle.b entangle && ./entangle
+
+    t = (0 + 1 r3)/2 = 0.866025   between 1 and f(zeta^2): yes
+    f(zeta^k) = Re zeta^k = (zeta^k + zeta^-k)/2 at 12 of 12 turns
+    reduced: A = 1, B = 0, C = 0   so E = Re J = (J + conj J)/2
+    E(a,b) = -cos(a - b) exactly, over the band's basis: 144 of 144 pairs
+    max |S| = (2 + 2 r3)/2 = 2.732050   reached by 288 settings, first a=0 a'=60 b=30 b'=120; settings with |S| > 2: 2400 of 20736
+    exactly 1/2 for A and for B, whatever the other's setting: 144 of 144 pairs
+
+The drawn readings come from one stated multiplier and seed, so the output is the same on every run, and
+`examples/entangle.expected` is what the program gives, byte for byte. Outside B: the finer turns and 2√2, and the many
+response functions, seeds and continuous shifts of the half lap and of the shares (numpy, in Python), because B holds
+whole numbers and their fractions, not √2 or a cosine at a drawn angle.
+
+Bohr was right: the outcome belongs to the whole arrangement. For Niels Bohr, who saw it before there was a way to show it.
+
 ## Licence
 
 MIT: see `LICENSE`.

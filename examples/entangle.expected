@@ -1,0 +1,178 @@
+== 0. the band read as cos: zeta^k + zeta^(12-k) over (1, z, z^2, z^3), and sqrt3 = 2z - z^3
+  cos(0) = (2 + 0 r3)/2 = 1.000000
+  cos(30) = (0 + 1 r3)/2 = 0.866025
+  cos(60) = (1 + 0 r3)/2 = 0.500000
+  cos(90) = (0 + 0 r3)/2 = 0.000000
+  cos(120) = (-1 + 0 r3)/2 = -0.500000
+  cos(150) = (0 + -1 r3)/2 = -0.866025
+  cos(180) = (-2 + 0 r3)/2 = -1.000000
+  cos(210) = (0 + -1 r3)/2 = -0.866025
+  cos(240) = (-1 + 0 r3)/2 = -0.500000
+  cos(270) = (0 + 0 r3)/2 = 0.000000
+  cos(300) = (1 + 0 r3)/2 = 0.500000
+  cos(330) = (0 + 1 r3)/2 = 0.866025
+  readings off the real line (z^2 not 0, or z not 2 * the sqrt3 part): 0
+  zeta^6, the half lap between the two observers: (-1 0 0 0)
+
+== 0b. the reading, forced. A reading f of the band is any whole-number-fraction combination of the basis:
+   f(zeta^k) = f0 c0 + f1 c1 + f2 c2 + f3 c3, with zeta^k = c0 + c1 z + c2 z^2 + c3 z^3 (zeta^4 = zeta^2 - 1, from band.b)
+   premises: both observers contribute equally, f(zeta^k) = f(zeta^-k); the half lap, f(1) = 1 and f(zeta^6) = -1
+  the 7 equations on (f0 f1 f2 f3 | right side): five of f(zeta^k) - f(zeta^-k) = 0 (k = 1 .. 5), then f(1) = 1, f(zeta^6) = -1
+    0 0 0 1 | 0 
+    -1 0 2 0 | 0 
+    0 0 0 2 | 0 
+    -1 0 2 0 | 0 
+    0 0 0 1 | 0 
+    1 0 0 0 | 1 
+    -1 0 0 0 | -1 
+  reduced, by whole numbers and their fractions; rank 3 of 4 unknowns:
+    1 0 0 0 | 1 
+    0 0 1 0 | 1/2 
+    0 0 0 1 | 0 
+    0 0 0 0 | 0 
+    0 0 0 0 | 0 
+    0 0 0 0 | 0 
+    0 0 0 0 | 0 
+  free unknowns: 1 (f1)
+  so f(zeta^k) = c + e t, with t = f1 = f(zeta) left free:
+  0 degrees: f = 1 + 0 t   fixed
+  30 degrees: f = 0 + 1 t   left to t
+  60 degrees: f = 1/2 + 0 t   fixed
+  90 degrees: f = 0 + 0 t   fixed
+  120 degrees: f = -1/2 + 0 t   fixed
+  150 degrees: f = 0 + -1 t   left to t
+  180 degrees: f = -1 + 0 t   fixed
+  210 degrees: f = 0 + -1 t   left to t
+  240 degrees: f = -1/2 + 0 t   fixed
+  270 degrees: f = 0 + 0 t   fixed
+  300 degrees: f = 1/2 + 0 t   fixed
+  330 degrees: f = 0 + 1 t   left to t
+  turns left to t: 4 of 12, 30 and 150 and 210 and 330 degrees, each as t or -t
+  the lap: the double turn of 30 degrees is the turn of 60 degrees, f(zeta^2) = 2 f(zeta)^2 - 1; f(zeta^2) = 1/2, so 2 t^2 - 1 = 1/2
+  in Q(sqrt3), t = (p + q r3)/2, p and q from -4 to 4: those with 2 t^2 - 1 = f(zeta^2), and whether t lies between f(1) = 1 and f(zeta^2):
+    t = (0 + -1 r3)/2 = -0.866025   between 1 and f(zeta^2): no
+    t = (0 + 1 r3)/2 = 0.866025   between 1 and f(zeta^2): yes
+  solutions of 2 t^2 - 1 = 1/2 in the grid: 2; the one between: t = (0 + 1 r3)/2
+  f(zeta^k) = Re zeta^k = (zeta^k + zeta^-k)/2 at 12 of 12 turns
+
+  a reading of a turn J, real in J: E = A Re J + B Im J + C. The premises at three turns (cos and sin read from the band):
+    E(0) = 1, E(180) = -1, E(60) = E(-60), each as (coefficient of A, of B, of C | right side)
+    cos 0 = 2/2, sin 0 = 0/2, cos 180 = -2/2, sin 180 = 0/2; their sqrt3 parts: 0
+    at 60 and -60: the difference of cos is 0 + 0 r3, of sin is 0 + 2 r3 (over 2): B alone, times sqrt3
+    the sin difference is above 0, so the third row is B = 0
+    1 0 1 | 1 
+    -1 0 1 | -1 
+    0 1 0 | 0 
+    reduced: A = 1, B = 0, C = 0   so E = Re J = (J + conj J)/2
+
+  the joint outcomes: p1 = P(++), p2 = P(+-), p3 = P(-+), p4 = P(--); marginals 1/2 (each side alone is a half) and <xy> = E:
+    (columns p1 p2 p3 p4 | constant part, part per unit of E)
+    1 1 1 1 | 1 0 
+    1 1 0 0 | 1/2 0 
+    1 0 1 0 | 1/2 0 
+    1 -1 -1 1 | 0 1 
+    p1 = 1/4 + (1/4) E
+    p2 = 1/4 + (-1/4) E
+    p3 = 1/4 + (-1/4) E
+    p4 = 1/4 + (1/4) E
+    so P(x, y) = (1 + x y E)/4, the only solution
+
+== 1. one construction, both readings: the joint turn J = zeta^6 zeta^a zeta^-b = zeta^(6 + a - b); E(a,b) = Re J (forced in 0b)
+   P(x,y) = (1 + x y E)/4 for x, y = +1 or -1 (forced in 0b)
+  E(a,b) = -cos(a - b) exactly, over the band's basis: 144 of 144 pairs
+  a=0 b=0  E (-2 + 0 r3)/2 = -1.000000   P(++) = P(--) (0 + 0 r3)/8 = 0.000000   P(+-) = P(-+) (4 + 0 r3)/8 = 0.500000
+  a=0 b=30  E (0 + -1 r3)/2 = -0.866025   P(++) = P(--) (2 + -1 r3)/8 = 0.033493   P(+-) = P(-+) (2 + 1 r3)/8 = 0.466506
+  a=0 b=60  E (-1 + 0 r3)/2 = -0.500000   P(++) = P(--) (1 + 0 r3)/8 = 0.125000   P(+-) = P(-+) (3 + 0 r3)/8 = 0.375000
+  a=0 b=90  E (0 + 0 r3)/2 = 0.000000   P(++) = P(--) (2 + 0 r3)/8 = 0.250000   P(+-) = P(-+) (2 + 0 r3)/8 = 0.250000
+  a=0 b=120  E (1 + 0 r3)/2 = 0.500000   P(++) = P(--) (3 + 0 r3)/8 = 0.375000   P(+-) = P(-+) (1 + 0 r3)/8 = 0.125000
+  a=0 b=150  E (0 + 1 r3)/2 = 0.866025   P(++) = P(--) (2 + 1 r3)/8 = 0.466506   P(+-) = P(-+) (2 + -1 r3)/8 = 0.033493
+  a=0 b=180  E (2 + 0 r3)/2 = 1.000000   P(++) = P(--) (4 + 0 r3)/8 = 0.500000   P(+-) = P(-+) (0 + 0 r3)/8 = 0.000000
+  a=0 b=210  E (0 + 1 r3)/2 = 0.866025   P(++) = P(--) (2 + 1 r3)/8 = 0.466506   P(+-) = P(-+) (2 + -1 r3)/8 = 0.033493
+  a=0 b=240  E (1 + 0 r3)/2 = 0.500000   P(++) = P(--) (3 + 0 r3)/8 = 0.375000   P(+-) = P(-+) (1 + 0 r3)/8 = 0.125000
+  a=0 b=270  E (0 + 0 r3)/2 = 0.000000   P(++) = P(--) (2 + 0 r3)/8 = 0.250000   P(+-) = P(-+) (2 + 0 r3)/8 = 0.250000
+  a=0 b=300  E (-1 + 0 r3)/2 = -0.500000   P(++) = P(--) (1 + 0 r3)/8 = 0.125000   P(+-) = P(-+) (3 + 0 r3)/8 = 0.375000
+  a=0 b=330  E (0 + -1 r3)/2 = -0.866025   P(++) = P(--) (2 + -1 r3)/8 = 0.033493   P(+-) = P(-+) (2 + 1 r3)/8 = 0.466506
+
+== 2. CHSH over the grid (12 settings a side, every a, a', b, b')
+  max |S| = (2 + 2 r3)/2 = 2.732050   reached by 288 settings, first a=0 a'=60 b=30 b'=120; settings with |S| > 2: 2400 of 20736
+  2 sqrt2 = 2.828427  (sqrt 8 by whole numbers; not in Q(sqrt3), not on this band)
+  at a=0 a'=60 b=30 b'=90: S = (0 + -3 r3)/2 = -2.598075
+
+== 3. each reading alone: P_A(+ | a, b) = P(++) + P(+-), P_B(+ | a, b) = P(++) + P(-+)
+  exactly 1/2 for A and for B, whatever the other's setting: 144 of 144 pairs
+  drawn: 100000 joint readings per pair, each from the high 32 bits of x -> x * 6364136223846793005 + 1442695040888963407, seed 1 (my choice of the randomness)
+  a=0 b=0  A+ 50007  B+ 49993  A alone 0.500070  B alone 0.499930  joined: E -1.000000  (exact -1.000000)
+  a=0 b=30  A+ 49878  B+ 50212  A alone 0.498780  B alone 0.502120  joined: E -0.865560  (exact -0.866025)
+  a=0 b=60  A+ 50065  B+ 49918  A alone 0.500650  B alone 0.499180  joined: E -0.500100  (exact -0.500000)
+  a=0 b=90  A+ 50303  B+ 49647  A alone 0.503030  B alone 0.496470  joined: E 0.001520  (exact 0.000000)
+  a=0 b=120  A+ 49981  B+ 50084  A alone 0.499810  B alone 0.500840  joined: E 0.500460  (exact 0.500000)
+  a=0 b=150  A+ 49807  B+ 49930  A alone 0.498070  B alone 0.499300  joined: E 0.865820  (exact 0.866025)
+  a=0 b=180  A+ 49827  B+ 49827  A alone 0.498270  B alone 0.498270  joined: E 1.000000  (exact 1.000000)
+  a=0 b=210  A+ 50133  B+ 50303  A alone 0.501330  B alone 0.503030  joined: E 0.861120  (exact 0.866025)
+  a=0 b=240  A+ 50070  B+ 49930  A alone 0.500700  B alone 0.499300  joined: E 0.503040  (exact 0.500000)
+  a=0 b=270  A+ 50251  B+ 50046  A alone 0.502510  B alone 0.500460  joined: E -0.000060  (exact 0.000000)
+  a=0 b=300  A+ 50071  B+ 49833  A alone 0.500710  B alone 0.498330  joined: E -0.500920  (exact -0.500000)
+  a=0 b=330  A+ 49630  B+ 50365  A alone 0.496300  B alone 0.503650  joined: E -0.867500  (exact -0.866025)
+  a=90 b=0  A+ 49924  B+ 50052  A alone 0.499240  B alone 0.500520  joined: E -0.007400  (exact 0.000000)
+  a=90 b=30  A+ 50176  B+ 50013  A alone 0.501760  B alone 0.500130  joined: E -0.500540  (exact -0.500000)
+  a=90 b=60  A+ 49952  B+ 49941  A alone 0.499520  B alone 0.499410  joined: E -0.868060  (exact -0.866025)
+  a=90 b=90  A+ 49770  B+ 50230  A alone 0.497700  B alone 0.502300  joined: E -1.000000  (exact -1.000000)
+  a=90 b=120  A+ 49967  B+ 50003  A alone 0.499670  B alone 0.500030  joined: E -0.866800  (exact -0.866025)
+  a=90 b=150  A+ 50375  B+ 49674  A alone 0.503750  B alone 0.496740  joined: E -0.500860  (exact -0.500000)
+  a=90 b=180  A+ 49937  B+ 49992  A alone 0.499370  B alone 0.499920  joined: E -0.000060  (exact 0.000000)
+  a=90 b=210  A+ 50004  B+ 50111  A alone 0.500040  B alone 0.501110  joined: E 0.499580  (exact 0.500000)
+  a=90 b=240  A+ 50027  B+ 50052  A alone 0.500270  B alone 0.500520  joined: E 0.864420  (exact 0.866025)
+  a=90 b=270  A+ 49756  B+ 49756  A alone 0.497560  B alone 0.497560  joined: E 1.000000  (exact 1.000000)
+  a=90 b=300  A+ 49798  B+ 49785  A alone 0.497980  B alone 0.497850  joined: E 0.868340  (exact 0.866025)
+  a=90 b=330  A+ 49769  B+ 49882  A alone 0.497690  B alone 0.498820  joined: E 0.497860  (exact 0.500000)
+
+== 4a. parts carrying their own values: lambda on the turn, A = sign cos(lambda - a), B = -sign cos(lambda - b)
+   exactly, lambda at the 1200 odd points of 2400 to a turn (none on a sign change)
+  a=0 b=0  E = -1200/1200   -cos = (-2 + 0 r3)/2 = -1.000000
+  a=0 b=30  E = -800/1200   -cos = (0 + -1 r3)/2 = -0.866025
+  a=0 b=60  E = -400/1200   -cos = (-1 + 0 r3)/2 = -0.500000
+  a=0 b=90  E = 0/1200   -cos = (0 + 0 r3)/2 = 0.000000
+  a=0 b=120  E = 400/1200   -cos = (1 + 0 r3)/2 = 0.500000
+  a=0 b=150  E = 800/1200   -cos = (0 + 1 r3)/2 = 0.866025
+  a=0 b=180  E = 1200/1200   -cos = (2 + 0 r3)/2 = 1.000000
+  max |S| = (2400 + 0 r3)/1200 = 2.000000   reached by 3936 settings, first a=0 a'=0 b=0 b'=0; settings with |S| > 2: 0 of 20736
+
+== 4b. the same parts, lambda drawn: 200000 values a seed, 2,400,000 to a turn, from x -> x * 6364136223846793005 + 1442695040888963407
+  seed 1:  max |S| = (400000 + 0 r3)/200000 = 2.000000   reached by 3936 settings, first a=0 a'=0 b=0 b'=0; settings with |S| > 2: 0 of 20736
+  seed 2:  max |S| = (400000 + 0 r3)/200000 = 2.000000   reached by 3936 settings, first a=0 a'=0 b=0 b'=0; settings with |S| > 2: 0 of 20736
+  seed 3:  max |S| = (400000 + 0 r3)/200000 = 2.000000   reached by 3936 settings, first a=0 a'=0 b=0 b'=0; settings with |S| > 2: 0 of 20736
+  seed 4:  max |S| = (400000 + 0 r3)/200000 = 2.000000   reached by 3728 settings, first a=0 a'=0 b=0 b'=0; settings with |S| > 2: 0 of 20736
+  seed 5:  max |S| = (400000 + 0 r3)/200000 = 2.000000   reached by 3728 settings, first a=0 a'=0 b=0 b'=0; settings with |S| > 2: 0 of 20736
+
+== 4c. parts answering by chance: P(A=+ | lambda) = (1 + cos(lambda - a))/2, P(B=+ | lambda) = (1 - cos(lambda - b))/2,
+   each side alone; lambda over the band's 12 turns, exactly
+  E(a,b) = -1/2 cos(a - b) exactly: 144 of 144 pairs
+  max |S| = (24 + 24 r3)/48 = 1.366025   reached by 288 settings, first a=0 a'=60 b=30 b'=120; settings with |S| > 2: 0 of 20736
+
+== 4d. every way the four answers can be carried: A(a), A(a'), B(b), B(b') each +1 or -1
+  the largest S 2, the lowest -2, over 16
+
+== 5a. the half lap moved: J = zeta^(6 + e + a - b)
+  e = 30 degrees: E(0,0) = (0 + -1 r3)/2 = -0.866025, marginals (2 + E)/8 + (2 - E)/8 = 1/2 still
+  max |S| = (2 + 2 r3)/2 = 2.732050   reached by 288 settings, first a=0 a'=60 b=60 b'=150; settings with |S| > 2: 2400 of 20736
+  e = 60 degrees: E(0,0) = (-1 + 0 r3)/2 = -0.500000, marginals (2 + E)/8 + (2 - E)/8 = 1/2 still
+  max |S| = (2 + 2 r3)/2 = 2.732050   reached by 288 settings, first a=0 a'=60 b=90 b'=180; settings with |S| > 2: 2400 of 20736
+
+== 5b. the two contributions unequal, w and 1 - w: E = -(cos a cos b + s sin a sin b), s = 2 sqrt(w(1 - w)),
+   P_A(+ | a) = (1 + c cos a)/2, c = 2w - 1 (my choice of how unequal contributions enter)
+  w = 1/2 (balance), s = 1, c = 0
+    E(0,0) (-8 + 0 r3)/8 = -1.000000   E(90,90) (-8 + 0 r3)/8 = -1.000000   E(30,60) (0 + -4 r3)/8 = -0.866025   E(60,90) (0 + -4 r3)/8 = -0.866025
+    P_A(+ | a=0, any b) (4 + 0 r3)/8 = 0.500000   P_A(+ | a=30, any b) (4 + 0 r3)/8 = 0.500000
+    max |S| = (8 + 8 r3)/8 = 2.732050   reached by 288 settings, first a=0 a'=60 b=30 b'=120; settings with |S| > 2: 2400 of 20736
+  w = 3/4, s = sqrt3/2, c = 1/2
+    E(0,0) (-8 + 0 r3)/8 = -1.000000   E(90,90) (0 + -4 r3)/8 = -0.866025   E(30,60) (-3 + -2 r3)/8 = -0.808012   E(60,90) (-6 + 0 r3)/8 = -0.750000
+    P_A(+ | a=0, any b) (6 + 0 r3)/8 = 0.750000   P_A(+ | a=30, any b) (4 + 1 r3)/8 = 0.716506
+    max |S| = (0 + 12 r3)/8 = 2.598075   reached by 32 settings, first a=0 a'=90 b=30 b'=150; settings with |S| > 2: 2240 of 20736
+  w = 1, s = 0, c = 1
+    E(0,0) (-8 + 0 r3)/8 = -1.000000   E(90,90) (0 + 0 r3)/8 = 0.000000   E(30,60) (0 + -2 r3)/8 = -0.433012   E(60,90) (0 + 0 r3)/8 = 0.000000
+    P_A(+ | a=0, any b) (8 + 0 r3)/8 = 1.000000   P_A(+ | a=30, any b) (4 + 2 r3)/8 = 0.933012
+    max |S| = (16 + 0 r3)/8 = 2.000000   reached by 176 settings, first a=0 a'=0 b=0 b'=0; settings with |S| > 2: 0 of 20736
+
+== 5c. one observer only: A's reading at every a is + with 1/2, - with 1/2; nothing in it is E.
+   B taken to be -A (the one side's reading carried to the other): E(a,b) = -1 for every pair
+  max |S| = (4 + 0 r3)/2 = 2.000000   reached by 20736 settings, first a=0 a'=0 b=0 b'=0; settings with |S| > 2: 0 of 20736
