@@ -37,7 +37,7 @@ its lap; adding (one pair walked the other's steps on); taking away (the rest of
 walked the other's times); the order of the band. Values add, take away, multiply, keep their order, and are read and
 written in decimal through these alone (`tests/base.b`: on 3000 pairs of values, every law holds).
 
-## The structure's assembly (`sa.b`, `sart.b`)
+## The structure's assembly (`sa.b`, `sam.s`, `sart.b`)
 
 Instructions on 16 registers, each a value band upon band with its side (at home and above, or below):
 
@@ -49,8 +49,11 @@ Instructions on 16 registers, each a value band upon band with its side (at home
     LISTEN S P T L   REACH S A P L   PASS S A N L   HEAR S A R L   PART S
 
 `TURN R` turns the twist held in R .. R+3 (over 1, ζ, ζ², ζ³) by ζ, with ζ⁴ = ζ² − 1. `sa` turns a program into
-machine code: its jumps are the machine's, its operations the base's (the runtime `sart.b`, compiled by B's own
-compiler), both assembled by B's assembler. `tests/first.sa`: factorials to 30!, F(100), values below home, and the
+machine code: its jumps are the machine's. A register is 4 machine words, a band's pair in 4 bits, 16 bands to a word;
+a cell 8 bands in 32 bits. STEP, ADD, TAKE, TIMES, TURN, MOVE, HOME, BEFORE, SAME, WALK, LOAD, STORE and BANDS are the
+machine's own code (`sam.s`, in B's assembly): two bands at a time, read from tables the band is walked into at the
+start (`MA` adding, `MK` taking, `MP` times, `OB` the order). Saying a value, files and streams are the runtime
+`sart.b`, compiled by B's own compiler; all assembled by B's assembler. `tests/first.sa`: factorials to 30!, F(100), values below home, and the
 twist home after 12 turns (ζ⁶ = −1). A memory of 8,388,608 cells (each up to 8 bands); texts read in and written out, a
 file's bytes becoming positions by a walk from home (`tests/copy.sa`: a text turned around twice is the same). Where
 a text stands, its walk on the structure, on the assembly (`tests/walk.sa`), the same as `band.b`'s walk. A file of

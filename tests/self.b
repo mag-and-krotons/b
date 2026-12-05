@@ -652,7 +652,10 @@ text T "ks5"  do wpath  give F2 #F2 to path PP
 do sb0  text T "klook"  do arg_w  text T "ks5"  do arg_w  text T "look3"  do wpath_o  do go
 text T "look3"  do wpath  take KT0 from path PP
 nl = 0  walk j from 0 to #KT0 { when KT0[j] == 10 { nl += 1 } }
-when #KT0 < 1 or KT0[0] == 51 or nl != 2 { text T "look.sa: an altered text was held"  do bad }
+; either the store no longer reads as positions, or the altered text is not held
+take F1 from path PP
+text T "not a file of positions"  do has
+when hs == 0 and (#KT0 < 1 or KT0[0] == 51 or nl != 2) { text T "look.sa: an altered text was held"  do bad }
 text T "ks6"  do wpath  give F2 #F2 / 3 to path PP
 do sb0  text T "kput"  do arg_w  text T "ks6"  do arg_w  text T "sa.b"  do arg_t  text T "ks7"  do arg_w
 text T "o.kb"  do wpath_o  do go

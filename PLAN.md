@@ -25,3 +25,10 @@ such values with a side, STEP, ADD, TAKE, TIMES, TURN (ζ), HOME, BEFORE, SAME, 
 each lacks given as remainders against what both hold, until a meeting changes nothing. The kernel now stands on the
 assembly from end to end: the store, the remainder, the meeting.
 Found in B on the way, and fixed: an act or a whole named twice is now refused.
+
+The assembly on the machine itself (2026-12-05): the operations that were calls into B acts, band by band, are now
+machine code (`sam.s`): values packed 16 bands to a word, two bands at a time through tables walked from the band.
+Measured against B itself, the same programs, the same results: a loop of a million additions 0.12 s -> 0.05 s; a
+text's remainder 0.11 s -> 0.06 s; two stores of the repository's texts meeting 5.4 s -> 1.95 s. Next: what still runs
+in B acts on the hot path (counting a value up one step at a time when files and streams are read), then values kept
+in the machine's registers between instructions.

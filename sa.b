@@ -58,6 +58,8 @@ whole SGROW u8
 whole SUP u8         ; a used file's path
 whole SUF u8         ; a used file's text
 whole SUSED u8       ; the files taken in, each a path and a 0
+whole SAP u8        ; sam.s's path
+whole SAM u8        ; sam.s: the structure's assembly on the machine
 
 act a_t {  ; SAT appended
   shares nas
@@ -128,6 +130,29 @@ act set_j {
   text SAT "SET r0 "  do a_t  an = rg  do a_n  do a_nl
   text SAT "STORE8 - - 1 V_sa_j r0"  do a_line
 }
+act m_r {  ; machine register mr := rg (sam.s reads r6 k, r7 i, r2 j)
+  shares an mr nas rg
+  text SAT "SET r"  do a_t  an = mr  do a_n  text SAT " "  do a_t  an = rg  do a_n  do a_nl
+}
+act m_add {  ; k := i + j (mneg 0) or i - j (1): registers mk, mi, mj
+  shares an mi mj mk mneg mr nas rg
+  mr = 6  rg = mk  do m_r
+  mr = 7  rg = mi  do m_r
+  mr = 2  rg = mj  do m_r
+  text SAT "SET r1 "  do a_t  an = mneg  do a_n  do a_nl
+  text SAT "CALL M_add"  do a_line
+}
+act m_move {  ; register mk := mi
+  shares mi mk mr nas rg
+  mr = 6  rg = mk  do m_r
+  mr = 7  rg = mi  do m_r
+  text SAT "CALL M_move"  do a_line
+}
+act m_jump {  ; to label token at when r0 is fv
+  shares an at fv nas
+  text SAT "CMPI r0 "  do a_t  an = fv  do a_n  do a_nl
+  text SAT "JE "  do a_t  do a_label  do a_nl
+}
 act call_t {  ; CALL A_ and SAT's name
   shares nas
   make SAD2 #SAT
@@ -178,8 +203,8 @@ act tok_is {  ; sti: token at is the text in SAT
 }
 
 act sa_line {  ; the instruction on this line
-  shares an at fv le0 ls0 na nas nb nr nsd nsdt nst ntx rg sline sti vd wn
-  local op a b d ins sg o k c
+  shares an at fv le0 ls0 mi mj mk mneg mr na nas nb nr nsd nsdt nst ntx rg sline sti vd wn
+  local op a b d ins sg o k c wv b0
   do line_tokens
   when nst > 0 {
     at = 0
@@ -242,58 +267,66 @@ act sa_line {  ; the instruction on this line
         do v_read
         when na == 0 { sg = 0 }
         when na > 64 { text SAT "a value of more than 64 bands"  do sa_err }
+        ; its bands, 16 to a word
         text SAT "LOAD8 r11 - - 1 V_B_SR"  do a_line
-        walk j from 0 to na {
-          text SAT "SET r0 "  do a_t  an = VA[j]  do a_n  do a_nl
-          text SAT "STORE1 r11 - 1 "  do a_t  an = 64 * d + j  do a_n  text SAT " r0"  do a_line
+        walk w from 0 to 4 {
+          wv = 0
+          walk m from 0 to 16 { when 16 * w + m < na { wv = wv | (VA[16 * w + m] << (4 * m)) } }
+          text SAT "SET r0 "  do a_t  an = wv  do a_n  do a_nl
+          text SAT "STORE8 r11 - 1 "  do a_t  an = 32 * d + 8 * w  do a_n  text SAT " r0"  do a_line
         }
-        text SAT "LOAD8 r11 - - 1 V_B_SN"  do a_line
-        text SAT "SET r0 "  do a_t  an = na  do a_n  do a_nl
-        text SAT "STORE8 r11 - 1 "  do a_t  an = 8 * d  do a_n  text SAT " r0"  do a_line
         text SAT "LOAD8 r11 - - 1 V_B_SS"  do a_line
         text SAT "SET r0 "  do a_t  an = sg  do a_n  do a_nl
         text SAT "STORE1 r11 - 1 "  do a_t  an = d  do a_n  text SAT " r0"  do a_line
       }
       when ins == 2 {
         wn = 3  do want
-        at = 2  do sreg  do set_i
-        at = 1  do sreg  do set_k
-        text SAT "sa_move"  do call_t
+        at = 2  do sreg  mi = rg
+        at = 1  do sreg  mk = rg
+        do m_move
       }
       when ins == 3 {
         wn = 2  do want
-        at = 1  do sreg  do set_i  text SAT "sa_step"  do call_t
+        at = 1  do sreg  mk = rg  mi = rg  mj = 20  mneg = 0  do m_add
       }
       op = 0
       when ins == 4 { op = 1 } else when ins == 5 { op = 2 } else when ins == 6 { op = 3 }
       when op != 0 {
         wn = 4  do want
-        at = 2  do sreg  do set_i
-        at = 3  do sreg  do set_j
-        at = 1  do sreg  do set_k
-        when op == 1 { text SAT "sa_add" } else when op == 2 { text SAT "sa_sub" } else { text SAT "sa_times" }
-        do call_t
+        when op == 3 {
+          at = 1  do sreg  mr = 6  do m_r
+          at = 2  do sreg  mr = 7  do m_r
+          at = 3  do sreg  mr = 2  do m_r
+          text SAT "CALL M_times"  do a_line
+        } else {
+          at = 2  do sreg  mi = rg
+          at = 3  do sreg  mj = rg
+          at = 1  do sreg  mk = rg
+          mneg = op - 1  do m_add
+        }
       }
       when ins == 7 {
         wn = 3  do want
-        at = 1  do sreg  do set_i  text SAT "sa_home"  do call_t
-        at = 2  fv = 1  do jump_f
+        at = 1  do sreg  mr = 7  do m_r
+        text SAT "CALL M_home"  do a_line
+        at = 2  fv = 1  do m_jump
       }
       op = 0
       when ins == 8 { op = 1 } else when ins == 9 { op = 2 }
       when op != 0 {
         wn = 4  do want
-        at = 1  do sreg  do set_i
-        at = 2  do sreg  do set_j
-        text SAT "sa_cmp"  do call_t
-        at = 3  fv = 0  when op == 2 { fv = 1 }  do jump_f
+        at = 1  do sreg  mr = 7  do m_r
+        at = 2  do sreg  mr = 2  do m_r
+        when op == 1 { text SAT "CALL M_cmp"  do a_line  fv = 0 } else { text SAT "CALL M_same"  do a_line  fv = 1 }
+        at = 3  do m_jump
       }
       when ins == 10 {
         wn = 4  do want
-        at = 1  do sreg  do set_i  text SAT "sa_step"  do call_t
-        at = 2  do sreg  do set_j
-        text SAT "sa_cmp"  do call_t
-        at = 3  fv = 0  do jump_f
+        at = 1  do sreg  mk = rg  mi = rg  mj = 20  mneg = 0  do m_add
+        at = 1  do sreg  mr = 7  do m_r
+        at = 2  do sreg  mr = 2  do m_r
+        text SAT "CALL M_cmp"  do a_line
+        at = 3  fv = 0  do m_jump
       }
       when ins == 11 {
         wn = 2  do want
@@ -333,7 +366,19 @@ act sa_line {  ; the instruction on this line
         wn = 2  do want
         at = 1  do sreg
         when rg > 12 { text SAT "TURN takes R0 .. R12: the twist is it and the three after it"  do sa_err }
-        do set_i  text SAT "sa_turn"  do call_t
+        b0 = rg
+        ; (z0, z1, z2, z3) times zeta: (-z3, z0, z1 + z3, z2), as zeta^4 = zeta^2 - 1; z0 .. z3 kept in 16 .. 19
+        walk m from 0 to 4 { mi = b0 + m  mk = 16 + m  do m_move }
+        mk = b0 + 2  mi = 17  mj = 19  mneg = 0  do m_add
+        mk = b0 + 3  mi = 18  do m_move
+        mk = b0 + 1  mi = 16  do m_move
+        ; register 16 at home, and z3 taken from it
+        text SAT "LOAD8 r11 - - 1 V_B_SR"  do a_line
+        text SAT "SET r0 0"  do a_line
+        walk w from 0 to 4 { text SAT "STORE8 r11 - 1 "  do a_t  an = 32 * 16 + 8 * w  do a_n  text SAT " r0"  do a_line }
+        text SAT "LOAD8 r11 - - 1 V_B_SS"  do a_line
+        text SAT "STORE1 r11 - 1 16 r0"  do a_line
+        mk = b0  mi = 16  mj = 19  mneg = 1  do m_add
       }
       when ins == 16 or ins == 17 or ins == 20 or ins == 21 or ins == 22 or ins == 25 or ins == 26 {
         wn = 3
@@ -353,7 +398,24 @@ act sa_line {  ; the instruction on this line
         at = 1  do sreg
         when ins == 16 { do set_k  text SAT "sa_read"  do call_t }
         when ins == 17 { do set_i  text SAT "sa_write"  do call_t }
-        when ins == 20 { do set_i  text SAT "sa_bands"  do call_t }
+        when ins == 20 {
+          ; the bands above k dropped, a word at a time; then home has no side
+          text SAT "LOAD8 r11 - - 1 V_B_SR"  do a_line
+          walk w from 0 to 4 {
+            o = 32 * rg + 8 * w
+            when k <= 16 * w {
+              text SAT "SET r0 0"  do a_line
+              text SAT "STORE8 r11 - 1 "  do a_t  an = o  do a_n  text SAT " r0"  do a_line
+            } else when k < 16 * (w + 1) {
+              text SAT "LOAD8 r0 r11 - 1 "  do a_t  an = o  do a_n  do a_nl
+              text SAT "SET r3 "  do a_t  an = (1 << (4 * (k - 16 * w))) - 1  do a_n  do a_nl
+              text SAT "AND r0 r3"  do a_line
+              text SAT "STORE8 r11 - 1 "  do a_t  an = o  do a_n  text SAT " r0"  do a_line
+            }
+          }
+          mr = 6  do m_r
+          text SAT "CALL M_side"  do a_line
+        }
         when ins == 21 { do set_k  text SAT "sa_readp"  do call_t }
         when ins == 22 { do set_i  text SAT "sa_writep"  do call_t }
         when ins == 25 { do set_i  text SAT "sa_high"  do call_t }
@@ -383,9 +445,9 @@ act sa_line {  ; the instruction on this line
       }
       when ins == 18 or ins == 19 {
         wn = 3  do want
-        at = 2  do sreg  do set_j
+        at = 2  do sreg  mr = 2  do m_r
         at = 1  do sreg
-        when ins == 18 { do set_k  text SAT "sa_load"  do call_t } else { do set_i  text SAT "sa_store"  do call_t }
+        when ins == 18 { mr = 6  do m_r  text SAT "CALL M_load"  do a_line } else { mr = 7  do m_r  text SAT "CALL M_store"  do a_line }
       }
       when ins == 23 {
         wn = 2  do want
@@ -540,8 +602,16 @@ walk j from 0 to 7 { ARGP[#SAH + j] = SAT[j] }
 use "cc/main.b"
 
 ; ---- both, assembled ----
-make ASRC nas + nout
+make SAP #SAH + 8
+walk j from 0 to #SAH { SAP[j] = SAH[j] }
+text SAT "/sam.s"
+walk j from 0 to 6 { SAP[#SAH + j] = SAT[j] }
+SAP[#SAH + 6] = 0
+take SAM from path SAP
+make ASRC nas + #SAM + 1 + nout
 walk j from 0 to nas { ASRC[j] = ASB[j] }
-walk j from 0 to nout { ASRC[nas + j] = OUTB[j] }
+walk j from 0 to #SAM { ASRC[nas + j] = SAM[j] }
+ASRC[nas + #SAM] = 10
+walk j from 0 to nout { ASRC[nas + #SAM + 1 + j] = OUTB[j] }
 use "as/run.b"
 give ELF elfn to path SAO runnable
