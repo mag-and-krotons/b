@@ -149,6 +149,9 @@ bytes; `sa.b` with every 40th line from the 7th changed, 23,199 symbols, as 427 
 
 (`tests/self.b` does the same on all of the repository's texts, and its numbers change with them.)
 
+The remainder is positions, two to a byte, with nothing after it that codes them: it is not a compressor. For the same 24
+texts, `cat *.b cc/*.b as/*.b | xz -9e | wc -c` gives 51,060 bytes (xz 5.8.1).
+
 ## Nodes meeting (`node.b`)
 
     node STORE put FILE ...           hold those texts
