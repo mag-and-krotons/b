@@ -700,7 +700,26 @@ walk km from 0 to 6 {
     when k1 == 0 or k2 == 0 or hs == 0 { say raw F1 #F1  text T "node.sa: the liar's steps were not refused as they must be"  do bad }
   }
 }
-say "the store on the assembly, as steps: a text put, put again (nothing), changed apart at two nodes (both held), made one from both (settled), taken out; nodes meeting give each other the steps each lacks; again, nothing changes; steps made from one not held, or not reading against it, not taken\n"
+; two nodes given one number: a step held by both under one node and count, made differently, is said
+do sb0  text T "kput"  do arg_w  text T "empty0"  do arg_w  text T "1"  do arg_t  text T "y"  do arg_t
+text T "band.b"  do arg_t  text T "kc1"  do arg_w  text T "o.kc"  do wpath_o  do go
+do sb0  text T "kput"  do arg_w  text T "empty0"  do arg_w  text T "1"  do arg_t  text T "y"  do arg_t
+text T "base.b"  do arg_t  text T "kc2"  do arg_w  text T "o.kc"  do wpath_o  do go
+do sb0  text T "knode"  do arg_w  text T "kc1"  do arg_w  text T "listen"  do arg_t  sv = port + 9  do sbn  do sbz
+text T "2"  do arg_t
+text T "kl.log"  do wpath_o  do to_cm
+make F2 0
+give F2 0 to path PO
+start lid from CM to path PO
+do wait_listening
+do sb0  text T "knode"  do arg_w  text T "kc2"  do arg_w  text T "reach"  do arg_t  text T "127.0.0.1"  do arg_t
+sv = port + 9  do sbn  do sbz
+text T "kr.log"  do wpath_o  do go
+wait lst for lid
+text T "kl.log"  do wpath  take F1 from path PP
+text T "made differently"  do has
+when hs == 0 { say raw F1 #F1  text T "node.sa: two steps under one node and count, made differently, were not said"  do bad }
+say "the store on the assembly, as steps: a text put, put again (nothing), changed apart at two nodes (both held), made one from both (settled), taken out; nodes meeting give each other the steps each lacks; again, nothing changes; steps made from one not held, or not reading against it, not taken; two nodes given one number, said\n"
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
 
 ; ==== 3. a store of the repository's own texts ====

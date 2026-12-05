@@ -113,6 +113,14 @@ pmake:  DO index
         LOAD R5 R4
         SAY R5
         SAYT " positions of remainder)\n"
+        SET R4 7100041
+        LOAD R5 R4
+        SET R6 2
+        BEFORE R6 R5 pmore
+        END
+pmore:  SAYT "put: "
+        SAY R5
+        SAYT " texts were made apart under the name: this one is made from the first two; put again to settle the rest\n"
         END
 broken: SAYT "put: the name's text cannot be made again from its steps; nothing put\n"
         END

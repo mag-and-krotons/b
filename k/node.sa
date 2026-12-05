@@ -8,7 +8,9 @@
 ; store back.
 ; The cells as steps.sa lays them out; their steps from 8400000; what is passed from 7200000, a step heard from 7600000.
 ; 7100030 the stream, 31 whether this node reached, 32 gave, 33 got, 34 meetings, 35 which, 36 their steps' cells,
-; 37 how many to give, 38 the stream broke, 39 how many come.
+; 37 how many to give, 38 the stream broke, 39 how many come. Each step is said as it was made (node, count, made
+; from, taken out, the name's and the remainder's lengths): one held by both under one node and count but made
+; differently is said (two nodes given one number), not given.
         SET R15 0
         READP R1 R15 1
         SET R4 7100020
@@ -105,7 +107,8 @@ meet:   SET R4 0
         SET R5 7100038
         STORE R4 R5
         DO load
-        ; which steps this node holds: node, count, each
+        ; which steps this node holds, each as it was made: node, count, made from (two), taken out, the name's length,
+        ; the remainder's length
         SET R4 7100021
         LOAD R2 R4
         SET R0 0
@@ -114,18 +117,27 @@ meet:   SET R4 0
 mn:     SET R4 6600000
         ADD R4 R4 R0
         LOAD R4 R4
-        LOAD R7 R4
+        SET R8 0
+        SET R9 8
+mnc:    ADD R5 R4 R8
+        LOAD R7 R5
         STORE R7 R6
         STEP R6
-        STEP R4
-        LOAD R7 R4
+        WALK R8 R9 mnc
+        SET R5 7
+        ADD R5 R4 R5
+        LOAD R7 R5
+        ADD R5 R5 R7
+        STEP R5
+        LOAD R7 R5
         STORE R7 R6
         STEP R6
         WALK R0 R2 mn
 mpass:  SET R4 7100030
         LOAD R14 R4
         SET R5 7200000
-        ADD R3 R2 R2
+        SET R3 9
+        TIMES R3 R3 R2
         PASS R14 R5 R3 mbroke
         SET R5 8400000
         HEAR R14 R5 R3 mbroke
@@ -195,11 +207,37 @@ gt:     SET R5 8400000
 gt1:    STEP R5
         LOAD R6 R5
         SAME R6 R13 gheld
-gtn:    SET R6 2
+gtn:    SET R6 9
         ADD R1 R1 R6
         BEFORE R1 R9 gt
         JUMP gmark
+        ; held there under its node and count: made as this one was?
 gheld:  SET R7 0
+        SET R10 2
+        SET R11 8
+        SET R5 1
+        TAKE R15 R4 R5         ; the step's first cell
+ghc:    SET R5 8400000
+        ADD R5 R5 R1
+        ADD R5 R5 R10
+        LOAD R6 R5
+        ADD R5 R15 R10
+        LOAD R5 R5
+        SAME R5 R6 ghn
+        JUMP gclash
+ghn:    WALK R10 R11 ghc
+        SET R5 7
+        ADD R5 R15 R5
+        LOAD R6 R5             ; the name's length
+        ADD R5 R5 R6
+        STEP R5
+        LOAD R6 R5             ; the remainder's length
+        SET R5 8400008
+        ADD R5 R5 R1
+        LOAD R5 R5
+        SAME R5 R6 gmark
+gclash: SAYT "  a step held by both under one node and count, made differently (two nodes given one number?)\n"
+        SET R7 0
 gmark:  SET R5 7000000
         ADD R5 R5 R0
         STORE R7 R5
@@ -293,7 +331,26 @@ tsize:  SET R4 7600000
         HOME R13 tnot
         DO find
         HOME R3 tnew
-        JUMP tnext             ; held already
+        ; held already: the same step, or another made under the same node and count
+        SET R4 1
+        TAKE R3 R3 R4
+        SET R4 6600000
+        ADD R4 R4 R3
+        LOAD R0 R4             ; the step held
+        SET R4 7100043
+        LOAD R3 R4             ; how many cells came
+        SET R7 0
+tsame:  ADD R5 R0 R7
+        LOAD R5 R5
+        SET R6 7600000
+        ADD R6 R6 R7
+        LOAD R6 R6
+        SAME R5 R6 tsamen
+        JUMP tclash
+tsamen: WALK R7 R3 tsame
+        JUMP tnext             ; the same step: held already
+tclash: SAYT "  a step under the node and count of one held, different (two nodes given one number?): not taken\n"
+        JUMP tnext
 tnew:   SET R4 7600005
         LOAD R13 R4
         HOME R13 tf1
