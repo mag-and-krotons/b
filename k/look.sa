@@ -1,117 +1,25 @@
-; look: what a store holds. Each text's name made again from its symbols; a text whose symbols do not give its name is
-; not held. Said: how many texts, how many symbols, and the state: the names in their order on the structure, each
-; added to what is there times 1729, closed at 16 bands.   look STORE
-; The cells: the store from 0, the names held from 1800000 (low, high), what is being worked from 2090000.
+; look: what a store holds: how many texts, how many symbols, and its state (names.sa); a text whose symbols do not
+; give its name is not held.   look STORE
         SET R15 0
         READP R1 R15 1
-        SET R0 0                ; where in the store
-        SET R2 0                ; texts held
-        SET R8 0                ; symbols held
-        SET R9 0                ; not held
-entry:  SAME R0 R1 sorted0
-        SET R5 3
-        ADD R5 R0 R5
-        BEFORE R1 R5 broken     ; not even a name and a length left
-        LOAD R12 R0             ; low
-        STEP R0
-        LOAD R13 R0             ; high
-        STEP R0
-        LOAD R11 R0             ; length
-        STEP R0
-        ADD R5 R0 R11
-        BEFORE R1 R5 broken     ; its symbols would run past the store's end: nothing after it can be read
-        MOVE R10 R0
-        SET R4 2090000
-        STORE R0 R4
-        DO name
-        MOVE R14 R3
-        BANDS R14 8
-        MOVE R15 R3
-        HIGH R15 8
-        SET R4 2090000
-        LOAD R0 R4
-        ADD R0 R0 R11           ; past its symbols
-        SAME R14 R12 low
-        JUMP bad
-low:    SAME R15 R13 good
-bad:    STEP R9
-        JUMP entry
-good:   SET R4 1800000
-        ADD R4 R4 R2
-        ADD R4 R4 R2
-        STORE R12 R4
-        STEP R4
-        STORE R13 R4
-        STEP R2
-        ADD R8 R8 R11
-        JUMP entry
-broken: STEP R9
-        MOVE R0 R1
-        JUMP entry
-        ; ---- the names in order: each moved down while the one before it comes after it ----
-sorted0:
-        SET R0 1
-        SET R10 1
-        BEFORE R10 R2 sort
-        JUMP state
-sort:   MOVE R5 R0
-down:   HOME R5 next
-        SET R4 1800000
-        ADD R4 R4 R5
-        ADD R4 R4 R5            ; this name's low
-        SET R6 2
-        TAKE R7 R4 R6           ; the one before's low
-        MOVE R10 R4
-        STEP R10
-        MOVE R11 R7
-        STEP R11
-        LOAD R12 R10            ; this high
-        LOAD R13 R11            ; before's high
-        BEFORE R12 R13 swap
-        SAME R12 R13 lows
-        JUMP next
-lows:   LOAD R12 R4
-        LOAD R13 R7
-        BEFORE R12 R13 swap
-        JUMP next
-swap:   LOAD R12 R4
-        LOAD R13 R7
-        STORE R12 R7
-        STORE R13 R4
-        LOAD R12 R10
-        LOAD R13 R11
-        STORE R12 R11
-        STORE R13 R10
-        SET R6 1
-        TAKE R5 R5 R6
-        JUMP down
-next:   WALK R0 R2 sort
-        ; ---- the state ----
-state:  SET R3 0
-        SET R0 0
-        SET R6 429981696        ; 12^8: a high band's place
-        HOME R2 said
-fold:   SET R4 1800000
-        ADD R4 R4 R0
-        ADD R4 R4 R0
-        LOAD R12 R4
-        STEP R4
-        LOAD R13 R4
-        TIMES R13 R13 R6
-        ADD R13 R13 R12         ; the name whole
-        SET R5 1729
-        TIMES R3 R3 R5
-        ADD R3 R3 R13
-        BANDS R3 16
-        WALK R0 R2 fold
-said:   SAY R2
+        SET R4 7100020
+        STORE R1 R4
+        DO names
+        DO state
+        SET R4 7100021
+        LOAD R2 R4
+        SAY R2
         SAYT " texts held, "
+        SET R4 7100023
+        LOAD R8 R4
         SAY R8
         SAYT " symbols; state "
         SAY R3
         SAYT "\n"
+        SET R4 7100022
+        LOAD R9 R4
         HOME R9 end
         SAY R9
         SAYT " not held (their symbols do not give their names)\n"
 end:    END
-USE "name.sa"
+USE "names.sa"

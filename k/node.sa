@@ -1,0 +1,465 @@
+; node: a store that meets others, on the structure's assembly.
+;   node STORE listen PORT SECONDS     meet whoever arrives, again after each, until a meeting changes nothing or
+;                                      SECONDS pass with no one arriving
+;   node STORE reach A.B.C.D PORT      reach the node there
+; Two nodes meet: each passes the names of the texts it holds (low, high: in their order); what both hold, their texts
+; one after another in their names' order, is the base; each gives the other every text it lacks as its remainder
+; against the base (remr.sa), the one that reached first giving first: how many, then each as its name and its
+; remainder. A text is taken only if its remainder reads against the base, the text made again from it gives the name
+; it came under, and it is not held already. Both leave in one state (names.sa). The store is written back.
+; The cells as k/ lays them out: the store from 0; what both hold from 2000000; the chains from 4000000, the buckets
+; from 6000000; a text from 6300000 (300000 symbols at most); the names held from 6600000 (four cells each); per name,
+; whether the other holds it, from 7000000; what is being worked from 7100000; what passes on the stream from 7200000.
+; 7100030 the stream, 31 whether this node reached, 32 gave, 33 got, 34 meetings, 35 which, 36 their names' cells,
+; 37 how many to give, 38 the stream broke, 39 how many come.
+        SET R15 0
+        READP R1 R15 1
+        SET R4 7100020
+        STORE R1 R4
+        SET R5 2000000
+        BEFORE R5 R1 large
+        DO names
+        SET R4 7100022
+        LOAD R5 R4
+        HOME R5 whole
+        SAYT "node: the store cannot be read whole; it does not meet\n"
+        END
+large:  SAYT "node: a store of more than 2000000 cells\n"
+        END
+whole:  SET R4 7100034
+        SET R5 0
+        STORE R5 R4
+        SET R10 6300000
+        ARG R11 R10 2
+        LOAD R5 R10
+        SET R6 108             ; l: listen
+        SAME R5 R6 listen
+        SAYT "node (reaching)\n"
+        SET R10 6300000
+        ARG R11 R10 4
+        DO number
+        MOVE R2 R3             ; the port
+        ARG R11 R10 3
+        DO number              ; the address
+        REACH R14 R3 R2 notthere
+        SET R4 7100030
+        STORE R14 R4
+        SET R5 1
+        SET R4 7100031
+        STORE R5 R4
+        DO meet
+        SET R4 7100030
+        LOAD R14 R4
+        PART R14
+        END
+notthere:
+        SAYT "  not there now\n"
+        END
+listen: SET R10 6300000
+        ARG R11 R10 3
+        DO number
+        SAYT "node (listening at "
+        SAY R3
+        SAYT ")\n"
+lwait:  SET R10 6300000
+        ARG R11 R10 4
+        DO number
+        MOVE R2 R3             ; the seconds
+        ARG R11 R10 3
+        DO number              ; the port
+        LISTEN R14 R3 R2 nobody
+        SET R4 7100030
+        STORE R14 R4
+        SET R5 0
+        SET R4 7100031
+        STORE R5 R4
+        DO meet
+        SET R4 7100030
+        LOAD R14 R4
+        PART R14
+        SET R4 7100034
+        LOAD R5 R4
+        STEP R5
+        STORE R5 R4
+        SET R4 7100032
+        LOAD R5 R4
+        SET R4 7100033
+        LOAD R6 R4
+        ADD R5 R5 R6
+        HOME R5 nochange
+        JUMP lwait
+nochange:
+        SAYT "  the meeting changed nothing: stops listening\n"
+        END
+nobody: SET R4 7100034
+        LOAD R5 R4
+        HOME R5 noone
+        SAYT "  no other node arrived: stops listening\n"
+        END
+noone:  SAYT "  no node arrived\n"
+        END
+
+; ---- R3 := the number written in the R11 cells from R10 (digits; a.b.c.d as ((a*256 + b)*256 + c)*256 + d) ----
+number: SET R3 0
+        SET R5 0
+        SET R4 0
+        HOME R11 nmdone
+nmd:    ADD R6 R10 R4
+        LOAD R6 R6
+        SET R7 46
+        SAME R6 R7 nmdot
+        SET R7 48
+        TAKE R6 R6 R7
+        SET R7 10
+        TIMES R5 R5 R7
+        ADD R5 R5 R6
+        JUMP nmn
+nmdot:  ADD R3 R3 R5
+        SET R7 256
+        TIMES R3 R3 R7
+        SET R5 0
+nmn:    WALK R4 R11 nmd
+nmdone: ADD R3 R3 R5
+        BACK
+
+; ---- a meeting on the stream in 7100030 ----
+meet:   SET R4 0
+        SET R5 7100032
+        STORE R4 R5
+        SET R5 7100033
+        STORE R4 R5
+        SET R5 7100038
+        STORE R4 R5
+        DO names
+        ; the names this node holds, onto the stream: low, high, each
+        SET R4 7100021
+        LOAD R2 R4
+        SET R0 0
+        SET R6 7200000
+        HOME R2 mpass
+mn:     SET R4 4
+        TIMES R4 R4 R0
+        SET R5 6600000
+        ADD R4 R4 R5
+        LOAD R7 R4
+        STORE R7 R6
+        STEP R6
+        STEP R4
+        LOAD R7 R4
+        STORE R7 R6
+        STEP R6
+        WALK R0 R2 mn
+mpass:  SET R4 7100030
+        LOAD R14 R4
+        SET R5 7200000
+        ADD R3 R2 R2
+        PASS R14 R5 R3 mbroke
+        HEAR R14 R5 R3 mbroke
+        ; what both hold: their names and these, both in order, side by side
+        SET R4 7100036
+        STORE R3 R4
+        MOVE R9 R3
+        SET R0 0               ; this node's
+        SET R1 0               ; theirs (two cells each)
+        SET R8 0               ; how many to give
+        HOME R2 mmerged
+mm:     SET R4 4
+        TIMES R4 R4 R0
+        SET R5 6600000
+        ADD R4 R4 R5
+        LOAD R12 R4
+        STEP R4
+        LOAD R13 R4
+madv:   MOVE R5 R1
+        STEP R5
+        BEFORE R5 R9 mhas
+        JUMP mgive             ; none of theirs left
+mhas:   SET R6 7200000
+        ADD R6 R6 R1
+        LOAD R10 R6
+        STEP R6
+        LOAD R11 R6
+        BEFORE R11 R13 mskip
+        SAME R11 R13 mhl
+        JUMP mgive
+mhl:    BEFORE R10 R12 mskip
+        SAME R10 R12 mboth
+        JUMP mgive
+mskip:  SET R6 2
+        ADD R1 R1 R6
+        JUMP madv
+mboth:  SET R7 1
+        JUMP mmark
+mgive:  SET R7 0
+        ; a text past a text's room is not given
+        SET R4 4
+        TIMES R4 R4 R0
+        SET R5 6600003
+        ADD R4 R4 R5
+        LOAD R5 R4
+        SET R6 300000
+        BEFORE R6 R5 mtoo
+        STEP R8
+        JUMP mmark
+mtoo:   SET R7 2
+mmark:  SET R6 7000000
+        ADD R6 R6 R0
+        STORE R7 R6
+        WALK R0 R2 mm
+mmerged:
+        SET R4 7100037
+        STORE R8 R4
+        ; the base: what both hold, their texts one after another
+        SET R1 0
+        SET R0 0
+        HOME R2 mbased
+mb:     SET R6 7000000
+        ADD R6 R6 R0
+        LOAD R7 R6
+        SET R6 1
+        SAME R7 R6 mbt
+        JUMP mbn
+mbt:    SET R4 4
+        TIMES R4 R4 R0
+        SET R5 6600002
+        ADD R4 R4 R5
+        LOAD R10 R4
+        STEP R4
+        LOAD R11 R4
+        SET R5 0
+        HOME R11 mbn
+mbc:    ADD R6 R10 R5
+        LOAD R6 R6
+        SET R7 2000000
+        ADD R7 R7 R1
+        STORE R6 R7
+        STEP R1
+        WALK R5 R11 mbc
+mbn:    WALK R0 R2 mb
+mbased: SET R4 7100010
+        STORE R1 R4
+        ; the one that reached gives first
+        SET R4 7100031
+        LOAD R5 R4
+        HOME R5 mtakef
+        DO give
+        SET R4 7100038
+        LOAD R5 R4
+        HOME R5 mgave
+        JUMP mbroke
+mgave:  DO take
+        JUMP mafter
+mtakef: DO take
+        SET R4 7100038
+        LOAD R5 R4
+        HOME R5 mtook
+        JUMP mbroke
+mtook:  DO give
+mafter: SET R4 7100038
+        LOAD R5 R4
+        HOME R5 mdone
+mbroke: SAYT "  the meeting broke off\n"
+mdone:  SET R4 7100020
+        LOAD R1 R4
+        SET R15 0
+        WRITEP R1 R15 1
+        SAYT "  met: gave "
+        SET R4 7100032
+        LOAD R5 R4
+        SAY R5
+        SAYT ", got "
+        SET R4 7100033
+        LOAD R5 R4
+        SAY R5
+        SAYT " texts\n"
+        DO names
+        DO state
+        SAYT "  state "
+        SAY R3
+        SAYT " ("
+        SET R4 7100021
+        LOAD R5 R4
+        SAY R5
+        SAYT " texts)\n"
+        BACK
+
+; ---- every text the other lacks, as its remainder against the base ----
+give:   SET R4 7100037
+        LOAD R3 R4
+        SET R5 7200000
+        STORE R3 R5
+        SET R4 7100030
+        LOAD R14 R4
+        SET R6 1
+        PASS R14 R5 R6 gbroke
+        HOME R3 gdone
+        DO index
+        SET R0 0
+gl:     SET R4 7100035
+        STORE R0 R4
+        SET R4 7100021
+        LOAD R2 R4
+        SAME R0 R2 gdone
+        SET R6 7000000
+        ADD R6 R6 R0
+        LOAD R7 R6
+        HOME R7 gone
+        JUMP gnext
+gone:   SET R4 4
+        TIMES R4 R4 R0
+        SET R5 6600000
+        ADD R4 R4 R5
+        LOAD R12 R4
+        STEP R4
+        LOAD R13 R4
+        STEP R4
+        LOAD R10 R4
+        STEP R4
+        LOAD R11 R4
+        SET R5 0
+        HOME R11 gcopied
+gc:     ADD R6 R10 R5
+        LOAD R6 R6
+        SET R7 6300000
+        ADD R7 R7 R5
+        STORE R6 R7
+        WALK R5 R11 gc
+gcopied:
+        SET R4 7100011
+        STORE R11 R4
+        SET R4 7200000
+        STORE R12 R4
+        STEP R4
+        STORE R13 R4
+        DO remake
+        SET R4 7100001
+        LOAD R3 R4
+        SET R6 2
+        ADD R3 R3 R6
+        SET R4 7100030
+        LOAD R14 R4
+        SET R5 7200000
+        PASS R14 R5 R3 gbroke
+        SET R4 7100032
+        LOAD R5 R4
+        STEP R5
+        STORE R5 R4
+gnext:  SET R4 7100035
+        LOAD R0 R4
+        STEP R0
+        JUMP gl
+gdone:  BACK
+gbroke: SET R4 7100038
+        SET R5 1
+        STORE R5 R4
+        BACK
+
+; ---- every text the other gives: made again from its remainder, taken if it gives its name and is not held ----
+take:   SET R4 7100030
+        LOAD R14 R4
+        SET R5 7200000
+        HEAR R14 R5 R3 tbroke
+        SET R6 1
+        SAME R3 R6 tcount
+        JUMP tbroke            ; not a count
+tcount: LOAD R3 R5
+        SET R4 7100039
+        STORE R3 R4
+        SET R0 0
+        HOME R3 tdone
+tl:     SET R4 7100035
+        STORE R0 R4
+        SET R4 7100030
+        LOAD R14 R4
+        SET R5 7200000
+        HEAR R14 R5 R3 tbroke
+        SET R6 2
+        BEFORE R3 R6 tbroke
+        TAKE R3 R3 R6
+        SET R4 7100013
+        STORE R3 R4
+        DO unmake
+        SET R4 7100012
+        LOAD R5 R4
+        HOME R5 tnotread
+        SET R10 6300000
+        SET R4 7100011
+        LOAD R11 R4
+        DO name
+        MOVE R14 R3
+        BANDS R14 8
+        MOVE R15 R3
+        HIGH R15 8
+        SET R4 7200000
+        LOAD R12 R4
+        STEP R4
+        LOAD R13 R4
+        SAME R14 R12 tl1
+        JUMP tnotname
+tl1:    SAME R15 R13 tl2
+        JUMP tnotname
+        ; held already?
+tl2:    SET R4 7100020
+        LOAD R1 R4
+        SET R0 0
+ts:     SAME R0 R1 tput
+        LOAD R5 R0
+        STEP R0
+        LOAD R6 R0
+        STEP R0
+        LOAD R7 R0
+        STEP R0
+        ADD R0 R0 R7
+        SAME R5 R12 tsl
+        JUMP ts
+tsl:    SAME R6 R13 tnext
+        JUMP ts
+tput:   SET R4 7100011
+        LOAD R11 R4
+        ADD R5 R1 R11
+        SET R6 3
+        ADD R5 R5 R6
+        SET R6 2000000
+        BEFORE R6 R5 tfull
+        STORE R12 R1
+        STEP R1
+        STORE R13 R1
+        STEP R1
+        STORE R11 R1
+        STEP R1
+        SET R5 0
+        HOME R11 tputd
+tpc:    SET R6 6300000
+        ADD R6 R6 R5
+        LOAD R6 R6
+        STORE R6 R1
+        STEP R1
+        WALK R5 R11 tpc
+tputd:  SET R4 7100020
+        STORE R1 R4
+        SET R4 7100033
+        LOAD R5 R4
+        STEP R5
+        STORE R5 R4
+        JUMP tnext
+tnotread:
+        SAYT "  a remainder that does not read against what both hold: not taken\n"
+        JUMP tnext
+tnotname:
+        SAYT "  a text that does not give the name it came under: not taken\n"
+        JUMP tnext
+tfull:  SAYT "  the store is full: not taken\n"
+tnext:  SET R4 7100035
+        LOAD R0 R4
+        STEP R0
+        SET R4 7100039
+        LOAD R3 R4
+        BEFORE R0 R3 tl
+tdone:  BACK
+tbroke: SET R4 7100038
+        SET R5 1
+        STORE R5 R4
+        BACK
+USE "names.sa"
+USE "remr.sa"
+USE "unremr.sa"

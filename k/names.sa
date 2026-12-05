@@ -1,0 +1,123 @@
+; names: what a store holds, written once (used by look.sa and node.sa). The store is from cell 0 (how many values:
+; 7100020); each text: its name's lowest 8 bands, the rest, its length, its symbols. Each name made again from its
+; symbols; a text that does not give its name, or that cannot be read to its end, is not held.
+; Each text held: its name (low, high), where its symbols are, how many, from 6600000, four cells each, in the names'
+; order (the higher bands first). How many: 7100021; not held: 7100022; symbols: 7100023.
+;   DO names
+;   DO state     R3 := the state: the names in their order, each added to what is there times 1729, closed at 16 bands
+
+names:  SET R4 7100020
+        LOAD R1 R4
+        SET R0 0               ; where in the store
+        SET R2 0               ; texts held
+        SET R8 0               ; symbols held
+        SET R9 0               ; not held
+nentry: SAME R0 R1 nsorted
+        SET R5 3
+        ADD R5 R0 R5
+        BEFORE R1 R5 nbroken   ; not even a name and a length left
+        LOAD R12 R0            ; low
+        STEP R0
+        LOAD R13 R0            ; high
+        STEP R0
+        LOAD R11 R0            ; length
+        STEP R0
+        ADD R5 R0 R11
+        BEFORE R1 R5 nbroken   ; its symbols would run past the store's end
+        MOVE R10 R0
+        ADD R0 R0 R11          ; past its symbols
+        DO name
+        MOVE R14 R3
+        BANDS R14 8
+        MOVE R15 R3
+        HIGH R15 8
+        SAME R14 R12 nlow
+        JUMP nbad
+nlow:   SAME R15 R13 ngood
+nbad:   STEP R9
+        JUMP nentry
+ngood:  SET R4 4
+        TIMES R4 R4 R2
+        SET R5 6600000
+        ADD R4 R4 R5
+        STORE R12 R4
+        STEP R4
+        STORE R13 R4
+        STEP R4
+        STORE R10 R4
+        STEP R4
+        STORE R11 R4
+        STEP R2
+        ADD R8 R8 R11
+        JUMP nentry
+nbroken: STEP R9
+        MOVE R0 R1
+        JUMP nentry
+nsorted: SET R4 7100021
+        STORE R2 R4
+        SET R4 7100022
+        STORE R9 R4
+        SET R4 7100023
+        STORE R8 R4
+        ; each moved down while the one before it comes after it
+        SET R0 1
+        BEFORE R0 R2 nsort
+        BACK
+nsort:  MOVE R5 R0
+ndown:  HOME R5 nnext
+        SET R4 4
+        TIMES R4 R4 R5
+        SET R6 6600000
+        ADD R4 R4 R6           ; this one
+        SET R6 4
+        TAKE R7 R4 R6          ; the one before
+        MOVE R10 R4
+        STEP R10
+        MOVE R11 R7
+        STEP R11
+        LOAD R12 R10
+        LOAD R13 R11
+        BEFORE R12 R13 nswap
+        SAME R12 R13 nlows
+        JUMP nnext
+nlows:  LOAD R12 R4
+        LOAD R13 R7
+        BEFORE R12 R13 nswap
+        JUMP nnext
+nswap:  SET R10 0
+        SET R11 4
+nsw:    ADD R12 R4 R10
+        ADD R13 R7 R10
+        LOAD R14 R12
+        LOAD R15 R13
+        STORE R15 R12
+        STORE R14 R13
+        WALK R10 R11 nsw
+        SET R6 1
+        TAKE R5 R5 R6
+        JUMP ndown
+nnext:  WALK R0 R2 nsort
+        BACK
+
+state:  SET R4 7100021
+        LOAD R2 R4
+        SET R3 0
+        SET R0 0
+        SET R6 429981696       ; 12^8: a high band's place
+        HOME R2 sdone
+sfold:  SET R4 4
+        TIMES R4 R4 R0
+        SET R5 6600000
+        ADD R4 R4 R5
+        LOAD R12 R4
+        STEP R4
+        LOAD R13 R4
+        TIMES R13 R13 R6
+        ADD R13 R13 R12        ; the name whole
+        SET R5 1729
+        TIMES R3 R3 R5
+        ADD R3 R3 R13
+        BANDS R3 16
+        WALK R0 R2 sfold
+sdone:  BACK
+USE "name.sa"

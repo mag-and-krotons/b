@@ -23,6 +23,14 @@
 ;   DO L             go to L, and come back here at its BACK   BACK           back to where the DO was
 ;   BANDS R k        R closed at k bands (what lies above them dropped)
 ;   HIGH R k         R without its lowest k bands
+;   ARG R A k        the program's argument k into the cells from A on, each byte a position; R: how many
+;   LISTEN S P T L   S := a stream: whoever arrives at port P within T seconds; to L if no one does
+;   REACH S A P L    S := a stream to the node at address A (a.b.c.d as ((a*256 + b)*256 + c)*256 + d), port P;
+;                    to L if it is not there
+;   PASS S A N L     N cells from A on onto the stream S as positions, and their end; to L if the stream broke
+;   HEAR S A R L     from the stream S the positions until their end into the cells from A on; R: how many; to L if
+;                    the stream broke or what came is not positions
+;   PART S           the stream's end
 ;   USE "file"       that file's lines, here (its path from the program's own place); each file once
 ;   END              the end
 ; Comments start with ';'.
@@ -214,6 +222,12 @@ act sa_line {  ; the instruction on this line
       text SAT "DO"  do tok_is  when sti == 1 { ins = 23 }
       text SAT "BACK"  do tok_is  when sti == 1 { ins = 24 }
       text SAT "HIGH"  do tok_is  when sti == 1 { ins = 25 }
+      text SAT "ARG"  do tok_is  when sti == 1 { ins = 26 }
+      text SAT "LISTEN"  do tok_is  when sti == 1 { ins = 27 }
+      text SAT "REACH"  do tok_is  when sti == 1 { ins = 28 }
+      text SAT "PASS"  do tok_is  when sti == 1 { ins = 29 }
+      text SAT "HEAR"  do tok_is  when sti == 1 { ins = 30 }
+      text SAT "PART"  do tok_is  when sti == 1 { ins = 31 }
       when ins == 0 { text SAT "no such instruction"  do sa_err }
       when ins == 1 {
         wn = 3  do want
@@ -321,7 +335,7 @@ act sa_line {  ; the instruction on this line
         when rg > 12 { text SAT "TURN takes R0 .. R12: the twist is it and the three after it"  do sa_err }
         do set_i  text SAT "sa_turn"  do call_t
       }
-      when ins == 16 or ins == 17 or ins == 20 or ins == 21 or ins == 22 or ins == 25 {
+      when ins == 16 or ins == 17 or ins == 20 or ins == 21 or ins == 22 or ins == 25 or ins == 26 {
         wn = 3
         when ins != 20 and ins != 25 { wn = 4 }
         do want
@@ -343,6 +357,29 @@ act sa_line {  ; the instruction on this line
         when ins == 21 { do set_k  text SAT "sa_readp"  do call_t }
         when ins == 22 { do set_i  text SAT "sa_writep"  do call_t }
         when ins == 25 { do set_i  text SAT "sa_high"  do call_t }
+        when ins == 26 { do set_k  text SAT "sa_arg"  do call_t }
+      }
+      when ins == 27 or ins == 28 {
+        wn = 5  do want
+        at = 1  do sreg  do set_k
+        at = 2  do sreg  do set_i
+        at = 3  do sreg  do set_j
+        when ins == 27 { text SAT "sa_listen" } else { text SAT "sa_reach" }
+        do call_t
+        at = 4  fv = 1  do jump_f
+      }
+      when ins == 29 or ins == 30 {
+        wn = 5  do want
+        at = 1  do sreg  do set_i
+        at = 2  do sreg  do set_j
+        at = 3  do sreg  do set_k
+        when ins == 29 { text SAT "sa_pass" } else { text SAT "sa_hear" }
+        do call_t
+        at = 4  fv = 1  do jump_f
+      }
+      when ins == 31 {
+        wn = 2  do want
+        at = 1  do sreg  do set_i  text SAT "sa_part"  do call_t
       }
       when ins == 18 or ins == 19 {
         wn = 3  do want

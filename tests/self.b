@@ -656,9 +656,71 @@ when #KT0 < 1 or KT0[0] == 51 or nl != 2 { text T "look.sa: an altered text was 
 text T "ks6"  do wpath  give F2 #F2 / 3 to path PP
 do sb0  text T "kput"  do arg_w  text T "ks6"  do arg_w  text T "sa.b"  do arg_t  text T "ks7"  do arg_w
 text T "o.kb"  do wpath_o  do go
-text T "o.kb"  do wpath  take KT0 from path PP
-when #KT0 < 10 or KT0[0] != 116 or KT0[4] != 115 { text T "put.sa: a store that cannot be read to its end was put in"  do bad }
+text T "o.kb"  do wpath  take F1 from path PP
+text T "nothing put"  do has  k1 = hs
+text T "not a file of positions"  do has
+when k1 == 0 and hs == 0 { text T "put.sa: a store that cannot be read to its end was put in"  do bad }
 say "the store on the assembly: texts named by where their symbols stand, the same state in either order; a text held already not put again; an altered text not held; a broken store not put in\n"
+; nodes meeting on the assembly: a store of band.b, base.b and README.md meets one of README.md, sa.b edited and
+; tests/first.sa; then again (nothing changes); then a liar gives a text under a name it does not give, a remainder
+; that does not read against what both hold, and a text as it is: only that one taken
+do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "k/node.sa"  do arg_t  text T "knode"  do arg_w
+text T "o.kn"  do wpath_o  do go
+when st != 0 { text T "sa did not assemble k/node.sa"  do bad }
+do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "tests/liar.sa"  do arg_t  text T "kliar"  do arg_w
+text T "o.kli"  do wpath_o  do go
+when st != 0 { text T "sa did not assemble tests/liar.sa"  do bad }
+walk kt from 0 to 3 {
+  do sb0  text T "kput"  do arg_w
+  when kt == 0 { text T "empty0" } else when kt == 1 { text T "kq1" } else { text T "kq2" }
+  do arg_w
+  when kt == 0 { text T "README.md"  do arg_t } else when kt == 1 { text T "sa_edited"  do arg_w } else { text T "tests/first.sa"  do arg_t }
+  when kt == 0 { text T "kq1" } else when kt == 1 { text T "kq2" } else { text T "kq" }
+  do arg_w
+  text T "o.kq"  do wpath_o  do go
+}
+walk km from 0 to 3 {
+  do sb0  text T "knode"  do arg_w  text T "ks3"  do arg_w  text T "listen"  do arg_t  sv = port + 2 + km  do sbn  do sbz
+  text T "2"  do arg_t
+  text T "kl.log"  do wpath_o  do to_cm
+  make F2 0
+  give F2 0 to path PO
+  start lid from CM to path PO
+  do wait_listening
+  when km < 2 {
+    do sb0  text T "knode"  do arg_w  text T "kq"  do arg_w  text T "reach"  do arg_t  text T "127.0.0.1"  do arg_t
+    sv = port + 2 + km  do sbn  do sbz
+  } else {
+    do sb0  text T "kliar"  do arg_w  sv = port + 2 + km  do sbn  do sbz
+  }
+  text T "kr.log"  do wpath_o  do go
+  wait lst for lid
+  text T "kl.log"  do wpath  take F1 from path PP
+  when km == 0 {
+    text T "met: gave 2, got 2 texts"  do has
+    when hs == 0 { say raw F1 #F1  text T "node.sa: the nodes did not give each other what each lacked"  do bad }
+    do sb0  text T "klook"  do arg_w  text T "ks3"  do arg_w  text T "look1"  do wpath_o  do go
+    do sb0  text T "klook"  do arg_w  text T "kq"  do arg_w  text T "look2"  do wpath_o  do go
+    text T "look1"  do wpath  text T "look2"  do wpath_q  do same_pq
+    when sm == 0 { text T "node.sa: two nodes that met are not in one state"  do bad }
+    text T "look1"  do wpath  take F1 from path PP
+    text T "5 texts held"  do has
+    when hs == 0 { text T "node.sa: the stores do not hold everything both held"  do bad }
+  } else when km == 1 {
+    text T "the meeting changed nothing: stops listening"  do has
+    when hs == 0 { say raw F1 #F1  text T "node.sa: meeting again, something changed"  do bad }
+  } else {
+    text T "does not give the name it came under: not taken"  do has  k1 = hs
+    text T "does not read against what both hold: not taken"  do has  k2 = hs
+    text T "got 1 texts"  do has
+    when k1 == 0 or k2 == 0 or hs == 0 { say raw F1 #F1  text T "node.sa: the liar's texts were not refused as they must be"  do bad }
+    do sb0  text T "klook"  do arg_w  text T "ks3"  do arg_w  text T "look3"  do wpath_o  do go
+    text T "look3"  do wpath  take F1 from path PP
+    text T "6 texts held"  do has
+    when hs == 0 { text T "node.sa: the text given as it is was not taken"  do bad }
+  }
+}
+say "nodes meeting on the assembly: each gave the other what it lacked as remainders against what both hold, one state; again, nothing changed; a text under another name, and a remainder that does not read, not taken\n"
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
 
 ; ==== 3. a store of the repository's own texts ====

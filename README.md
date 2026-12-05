@@ -45,18 +45,27 @@ Instructions on 16 registers, each a value band upon band with its side (at home
     HOME A L   BEFORE A B L   SAME A B L   WALK R N L   JUMP L   L:   SAY A   SAYT "text"   END
 
     READ R A k   WRITE R A k   READP R A k   WRITEP R A k   LOAD R A   STORE R A   BANDS R k   HIGH R k
-    DO L   BACK   USE "file"
+    DO L   BACK   USE "file"   ARG R A k
+    LISTEN S P T L   REACH S A P L   PASS S A N L   HEAR S A R L   PART S
 
 `TURN R` turns the twist held in R .. R+3 (over 1, ζ, ζ², ζ³) by ζ, with ζ⁴ = ζ² − 1. `sa` turns a program into
 machine code: its jumps are the machine's, its operations the base's (the runtime `sart.b`, compiled by B's own
 compiler), both assembled by B's assembler. `tests/first.sa`: factorials to 30!, F(100), values below home, and the
-twist home after 12 turns (ζ⁶ = −1). A memory of cells (each up to 8 bands); texts read in and written out, a
+twist home after 12 turns (ζ⁶ = −1). A memory of 8,388,608 cells (each up to 8 bands); texts read in and written out, a
 file's bytes becoming positions by a walk from home (`tests/copy.sa`: a text turned around twice is the same). Where
 a text stands, its walk on the structure, on the assembly (`tests/walk.sa`), the same as `band.b`'s walk. A file of
 positions (`READP`, `WRITEP`): each value its count of bands, then its bands, two positions to a byte. `BANDS R k`
 keeps a value's lowest k bands, `HIGH R k` what is above them; `USE "file"` takes a part written once (each once).
 
-The kernel's programs are in `k/`.
+Streams between nodes: `LISTEN` and `REACH` give a stream (to L if no one); `PASS` puts cells onto it as positions
+with their end after them (15 where the next value's count would be), `HEAR` takes positions until their end (to L if
+the stream broke or what came is not positions); `PART` ends it. `ARG R A k` takes a program argument as positions.
+
+The kernel's programs are in `k/`. Parts written once and taken in with `USE`: `name.sa` (a text's name), `names.sa`
+(what a store holds, in its names' order, and the state), `remr.sa` (a remainder), `unremr.sa` (a text again from
+one). The cells are laid out once for all of them: the store from 0, what is held from 2,000,000, the chains from
+4,000,000, the buckets from 6,000,000, a text from 6,300,000 (300,000 symbols at most), the names from 6,600,000,
+what is worked from 7,100,000, what passes on a stream from 7,200,000.
 
 A text's remainder on the assembly (`k/rem.sa`, `k/unrem.sa`): every place in a held text reached by its 4
 arriving symbols walked with `TURN`, the key closed at 5 bands its bucket; a text read through it, one step ahead while
@@ -70,6 +79,14 @@ stepped once and added to what is there times 1729, closed at 16 bands. `put` re
 already; `look` makes each name again from its symbols (a text that does not give its name is not held), puts the names
 in their order and folds them into the state: the same texts put in any order, the same state. A store that cannot be
 read to its end is not put in.
+
+Nodes meeting on the assembly (`k/node.sa`: `node STORE listen PORT SECONDS`, `node STORE reach A.B.C.D PORT`): each
+passes the names it holds; what both hold, their texts one after another in their names' order, is the base; each
+gives the other every text it lacks as its remainder against the base, the one that reached giving first. A text is
+taken only if its remainder reads against the base, the text made from it gives the name it came under, and it is not
+held already. Both leave in one state; a listening node meets again after each, until a meeting changes nothing.
+`tests/liar.sa` gives a node a text under a false name, a remainder that does not read, and one true text: only the
+last is taken.
 
 ## What a node holds (`hold.b`)
 

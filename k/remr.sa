@@ -1,0 +1,204 @@
+; remr: a text's remainder against what is held, written once (used by rem.sa and node.sa).
+; Every place in the held text is reached by the 4 symbols arriving there: walked on the structure (TURN), their
+; remainder is the walk itself, and closed at 5 bands it is the place's bucket (places sharing a bucket are chained).
+; The text is read through the held text: at each position, the places its last 4 symbols arrive at (at most 144 of
+; them, the latest first); standing at one, one step ahead while the held text goes on as the text does; the place it
+; goes on longest from is where it stands. A part (from a lap on: 12 symbols) is kept as its place + 1 and its length;
+; what stands nowhere, as its count and its symbols; 0 at the end.
+; The cells (the kernel's, as k/ lays them out): what is held from 2000000 (how many: cell 7100010), the chains from
+; 4000000, the buckets from 6000000 (12^5 of them), the text from 6300000 (how many: 7100011), the remainder from
+; 7200002 (how many: 7100001), and what is being worked from 7100000 (lit, out, best, bestq, c, tries).
+;   DO index     the held text's places, by their 4 arriving symbols
+;   DO remake    the text's remainder
+
+index:  SET R4 6000000
+        SET R5 248832
+        ADD R5 R5 R4
+        SET R6 0
+iclear: STORE R6 R4
+        WALK R4 R5 iclear
+        SET R4 7100010
+        LOAD R2 R4
+        SET R0 4
+        BEFORE R0 R2 iplace
+        BACK
+iplace: SET R10 2000000
+        MOVE R11 R0
+        DO key
+        SET R4 6000000
+        ADD R4 R4 R3
+        LOAD R5 R4             ; the bucket's latest place + 1
+        SET R6 4000000
+        ADD R6 R6 R0
+        STORE R5 R6            ; chained before this one
+        MOVE R5 R0
+        STEP R5
+        STORE R5 R4            ; this place is the latest
+        WALK R0 R2 iplace
+        BACK
+
+remake: SET R4 7100010
+        LOAD R2 R4
+        SET R4 7100011
+        LOAD R1 R4
+        SET R3 0
+        SET R4 7100000
+        STORE R3 R4            ; lit: where what stands nowhere began
+        SET R4 7100001
+        STORE R3 R4            ; out: how many positions written
+        SET R0 0
+        HOME R1 rlast
+rpos:   SET R3 0
+        SET R4 7100002
+        STORE R3 R4            ; best: 0
+        SET R3 4
+        BEFORE R0 R3 rchosen   ; fewer than 4 before it: nothing arrives
+        SET R10 6300000
+        MOVE R11 R0
+        DO key
+        SET R4 6000000
+        ADD R4 R4 R3
+        LOAD R5 R4
+        SET R4 7100004
+        STORE R5 R4            ; c: the latest place + 1
+        SET R3 0
+        SET R4 7100005
+        STORE R3 R4            ; tries: 0
+rchain: SET R4 7100004
+        LOAD R5 R4
+        HOME R5 rchosen        ; no place left
+        SET R4 7100005
+        LOAD R6 R4
+        SET R7 144
+        SAME R6 R7 rchosen     ; a lap of laps tried
+        STEP R6
+        STORE R6 R4
+        SET R6 1
+        TAKE R5 R5 R6          ; q: the place
+        ; one step ahead while the held text goes on as the text does
+        SET R6 0               ; len
+rahead: ADD R7 R0 R6
+        SAME R7 R1 raheadd     ; the text's end
+        ADD R8 R5 R6
+        SAME R8 R2 raheadd     ; the held text's end
+        SET R9 2000000
+        ADD R9 R9 R8
+        LOAD R9 R9
+        SET R3 6300000
+        ADD R3 R3 R7
+        LOAD R3 R3
+        SAME R9 R3 rsame
+        JUMP raheadd
+rsame:  STEP R6
+        JUMP rahead
+raheadd:
+        SET R4 7100002
+        LOAD R7 R4
+        BEFORE R7 R6 rlonger
+        JUMP rnextc
+rlonger: STORE R6 R4           ; best: len
+        SET R4 7100003
+        STORE R5 R4            ; bestq: q
+rnextc: SET R6 4000000
+        ADD R6 R6 R5
+        LOAD R5 R6             ; the place before it in the bucket
+        SET R4 7100004
+        STORE R5 R4
+        JUMP rchain
+rchosen: SET R4 7100002
+        LOAD R6 R4
+        SET R7 12
+        BEFORE R6 R7 rnopart
+        ; a part: what stood nowhere before it, then its place + 1 and its length
+        DO flush
+        SET R4 7100003
+        LOAD R3 R4
+        STEP R3
+        DO put
+        SET R4 7100002
+        LOAD R3 R4
+        DO put
+        ADD R0 R0 R3
+        SET R4 7100000
+        STORE R0 R4            ; lit: from here
+        JUMP rposn
+rnopart: STEP R0
+rposn:  BEFORE R0 R1 rpos
+rlast:  DO flush
+        SET R3 0
+        DO put
+        BACK
+
+; ---- R3 := the bucket of the 4 symbols arriving at R11 in the text at R10 (R3 .. R9, R12 .. R15 used) ----
+key:    SET R4 0
+        SET R5 0
+        SET R6 0
+        SET R7 0
+        SET R12 1
+        SET R13 0
+        SET R14 0
+        SET R15 0
+        MOVE R8 R11
+        SET R9 1
+        ; zeta^1 .. zeta^4: the symbols one, two, three, four before
+        TURN R12
+        TAKE R8 R8 R9
+        DO arrive
+        TURN R12
+        TAKE R8 R8 R9
+        DO arrive
+        TURN R12
+        TAKE R8 R8 R9
+        DO arrive
+        TURN R12
+        TAKE R8 R8 R9
+        DO arrive
+        ; the four coordinates, one value: (z0 + 256), z1, z2, z3, each times a lap of laps of laps and one (1729)
+        SET R9 256
+        ADD R4 R4 R9
+        SET R9 1729
+        TIMES R3 R4 R9
+        ADD R3 R3 R5
+        TIMES R3 R3 R9
+        ADD R3 R3 R6
+        TIMES R3 R3 R9
+        ADD R3 R3 R7
+        BANDS R3 5
+        BACK
+; the symbol at R10 + R8, turned by the twist R12 .. R15, added to R4 .. R7
+arrive: ADD R3 R10 R8
+        LOAD R3 R3
+        TIMES R9 R3 R12
+        ADD R4 R4 R9
+        TIMES R9 R3 R13
+        ADD R5 R5 R9
+        TIMES R9 R3 R14
+        ADD R6 R6 R9
+        TIMES R9 R3 R15
+        ADD R7 R7 R9
+        SET R9 1
+        BACK
+
+; ---- what stood nowhere, from lit to the position R0: its count, then its symbols (R3 .. R8 used) ----
+flush:  SET R4 7100000
+        LOAD R7 R4
+        TAKE R3 R0 R7
+        DO put
+fl:     SAME R7 R0 fldone
+        SET R8 6300000
+        ADD R8 R8 R7
+        LOAD R3 R8
+        DO put
+        STEP R7
+        JUMP fl
+fldone: BACK
+
+; ---- R3 onto the remainder (R4 .. R6 used) ----
+put:    SET R4 7100001
+        LOAD R5 R4
+        SET R6 7200002
+        ADD R6 R6 R5
+        STORE R3 R6
+        STEP R5
+        STORE R5 R4
+        BACK

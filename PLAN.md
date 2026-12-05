@@ -21,5 +21,7 @@ The structure is the base (2026-12-05): values band upon band, each position its
 operation taken from the band by walking it (`base.b`); the structure's assembly on it (`sa.b`, `sart.b`): registers of
 such values with a side, STEP, ADD, TAKE, TIMES, TURN (ζ), HOME, BEFORE, SAME, WALK. Built on the assembly, directly
 (`k/`): a text's remainder and the text again from it (`rem.sa`, `unrem.sa`); the store, its names and its state
-(`put.sa`, `look.sa`, `name.sa`). Next: streams between nodes and the meeting, on the assembly.
+(`put.sa`, `look.sa`, `name.sa`); streams (LISTEN, REACH, PASS, HEAR, PART) and nodes meeting (`node.sa`): what
+each lacks given as remainders against what both hold, until a meeting changes nothing. The kernel now stands on the
+assembly from end to end: the store, the remainder, the meeting.
 Found in B on the way, and fixed: an act or a whole named twice is now refused.

@@ -1,0 +1,73 @@
+; unremr: a text again, from what is held and its remainder alone, written once (used by unrem.sa and node.sa).
+; The remainder (remr.sa): what stood nowhere (its count, its symbols), then a part (its place + 1, its length), ... and
+; 0 where a part would be: the end. A remainder that does not read to its end exactly, a part that would stand past
+; what is held, a text past its room (300000 symbols): not read (cell 7100012 at home; 1 when read).
+; The cells: what is held from 2000000 (how many: 7100010), the remainder from 7200002 (how many: 7100013), the text
+; from 6300000 (how many: 7100011).
+;   DO unmake
+
+unmake: SET R4 7100012
+        SET R5 0
+        STORE R5 R4
+        SET R4 7100010
+        LOAD R2 R4
+        SET R4 7100013
+        LOAD R12 R4
+        SET R13 7200002
+        ADD R12 R12 R13        ; the remainder's end
+        SET R0 7200002         ; where it is read
+        SET R1 0               ; how many symbols of the text so far
+        SET R13 300000         ; the text's room
+urun:   BEFORE R0 R12 urun1
+        JUMP ubad
+urun1:  LOAD R4 R0             ; what stands nowhere: how many
+        STEP R0
+        ADD R5 R1 R4
+        BEFORE R13 R5 ubad
+        ADD R5 R0 R4
+        BEFORE R12 R5 ubad
+        SET R5 0
+usym:   SAME R5 R4 urund
+        LOAD R6 R0
+        STEP R0
+        SET R7 6300000
+        ADD R7 R7 R1
+        STORE R6 R7
+        STEP R1
+        STEP R5
+        JUMP usym
+urund:  BEFORE R0 R12 urund1
+        JUMP ubad
+urund1: LOAD R4 R0             ; a part's place + 1, or 0: the end
+        STEP R0
+        HOME R4 uend
+        SET R8 1
+        TAKE R4 R4 R8          ; the place
+        BEFORE R0 R12 urund2
+        JUMP ubad
+urund2: LOAD R5 R0             ; its length
+        STEP R0
+        ADD R6 R4 R5
+        BEFORE R2 R6 ubad      ; past what is held
+        ADD R6 R1 R5
+        BEFORE R13 R6 ubad
+        SET R6 0
+upart:  SAME R6 R5 urun
+        ADD R7 R4 R6
+        SET R8 2000000
+        ADD R8 R8 R7
+        LOAD R8 R8
+        SET R7 6300000
+        ADD R7 R7 R1
+        STORE R8 R7
+        STEP R1
+        STEP R6
+        JUMP upart
+uend:   SAME R0 R12 uok        ; read to its end exactly
+        JUMP ubad
+uok:    SET R4 7100012
+        SET R5 1
+        STORE R5 R4
+ubad:   SET R4 7100011
+        STORE R1 R4
+        BACK

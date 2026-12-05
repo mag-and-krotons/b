@@ -1,42 +1,21 @@
-; unrem: a text again, from a held text and its remainder alone, on the structure's assembly.   unrem HELD REMAINDER TEXT
-; The remainder (rem.sa): what stood nowhere (its count, its symbols), then a part (its place + 1, its length), ... and
-; 0 where a part would be: the end. The cells: the held text from 0, the text from 500000, the remainder from 1800000.
-        SET R14 0
+; unrem: a text again, from a held text and its remainder alone (unremr.sa).   unrem HELD REMAINDER TEXT
+        SET R14 2000000
         READ R2 R14 1
-        SET R14 1800000
+        SET R4 7100010
+        STORE R2 R4
+        SET R14 7200002
         READP R3 R14 2
-        SET R0 1800000         ; where the remainder is read
-        SET R1 0               ; how many symbols of the text so far
-run:    LOAD R4 R0             ; what stands nowhere: how many
-        STEP R0
-        SET R5 0
-runsym: SAME R5 R4 rundone
-        LOAD R6 R0
-        STEP R0
-        SET R7 500000
-        ADD R7 R7 R1
-        STORE R6 R7
-        STEP R1
-        STEP R5
-        JUMP runsym
-rundone:
-        LOAD R4 R0             ; a part's place + 1, or 0: the end
-        STEP R0
-        HOME R4 done
-        SET R8 1
-        TAKE R4 R4 R8          ; the place
-        LOAD R5 R0             ; its length
-        STEP R0
-        SET R6 0
-part:   SAME R6 R5 run
-        ADD R7 R4 R6
-        LOAD R8 R7
-        SET R7 500000
-        ADD R7 R7 R1
-        STORE R8 R7
-        STEP R1
-        STEP R6
-        JUMP part
-done:   SET R7 500000
+        SET R4 7100013
+        STORE R3 R4
+        DO unmake
+        SET R4 7100012
+        LOAD R5 R4
+        HOME R5 bad
+        SET R4 7100011
+        LOAD R1 R4
+        SET R7 6300000
         WRITE R1 R7 3
         END
+bad:    SAYT "unrem: the remainder does not read against the held text\n"
+        END
+USE "unremr.sa"
