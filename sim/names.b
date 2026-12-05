@@ -1,32 +1,42 @@
-; names: what a name does, simulated before anything is fixed. Nodes hold texts under names; nodes meet; what each
-; holds afterwards is looked at. A text is a number (the same number: the same symbols); a name is a number.
+; names: what a name does, simulated before anything is fixed. Nodes hold texts under names; texts are put, changed,
+; taken out; nodes meet; what each holds afterwards is looked at. A text is a number (the same number: the same
+; symbols); a name is a number; text 0 is nothing.
 ; The ways of naming tried:
 ;   0 given        the name the text came with; under a name both hold, texts that differ stay as they are
 ;   1 given, all   the name the text came with; under a name, every text either holds is kept
 ;   2 place        a text is called by where it stands in what the node holds (the order it came in)
 ;   3 content      a text is called by its symbols (the name made from the text)
-;   4 given, stepped  the name the text came with, and how many steps its text has been changed (each change one
-;                  step on); under a name, the one stepped further stands; stepped as far and different: both kept
+;   4 stepped      the name the text came with, and how many steps its text has been changed (each change one step
+;                  on; taking it out is a change: to nothing); under a name, the one stepped further stands;
+;                  stepped as far and different: both kept
+;   5 made from    the name the text came with; each text knows what it was made from (a change: from the text it
+;                  changed; taking out: a nothing made from it); under a name, a text stands over those it was made
+;                  from, and over what they were made from; texts neither made from the other: both kept
 ; What is looked at, after the meetings:
 ;   same       the nodes hold the same
-;   lost       texts no node holds any more
+;   lost       texts made (put or changed into) that no node holds, and that no node changed or took out itself
 ;   twice      a text held twice by one node
 ;   differ     names both nodes hold that call different texts at each
 ;   unmet      names under which the nodes held different texts and gave nothing
-;   kept       given names still calling their texts somewhere (of how many given)
-;   back       a text taken out by its node and given back to it by another
+;   back       a text a node changed or took out, held by that node again (not put or changed into by it since)
+;   two        names that call more than one text at a node
+;   order      for the situation met in two orders: 1 if both orders end holding the same
 
-whole NN u64        ; per node (16 room each): the names, the texts, how many
+whole NN u64        ; per node (16 room each): the names, the texts, how many steps each has been changed
 whole NT u64
+whole NS u64
 whole NC u64
-whole NS u64        ; per text: how many steps it has been changed
 whole SN u64        ; the same, as they were when the meeting began
 whole ST u64
-whole SC u64
 whole SS u64
-whole GN u64        ; every name given, and its text, as given
-whole GT u64
-whole OUT u64       ; texts taken out by their node: which node, which text
+whole SC u64
+whole MT u64        ; every text made: put, or changed into
+whole OUT u64       ; texts a node changed or took out: which node, which text
+whole KN u64        ; what was held at the end of the first order
+whole KT u64
+whole KS u64
+whole KC u64
+whole FROM u64      ; per text: the text it was made from (0: put, from nothing before it)
 
 act add {  ; node ak holds text at under name an, stepped as
   shares ak an as at
@@ -35,122 +45,175 @@ act add {  ; node ak holds text at under name an, stepped as
   NS[16 * ak + NC[ak]] = as
   NC[ak] += 1
 }
-act offer {  ; what node gf holds that node gt lacks, given to it, as the way of naming md says
-  shares ak an as at gf gt md unmet
+act drop_at {  ; node ak no longer holds its entry dq
+  shares ak dq
+  walk j from dq + 1 to NC[ak] {
+    NN[16 * ak + j - 1] = NN[16 * ak + j]
+    NT[16 * ak + j - 1] = NT[16 * ak + j]
+    NS[16 * ak + j - 1] = NS[16 * ak + j]
+  }
+  NC[ak] -= 1
+}
+act offer {  ; what node gf held when the meeting began, given to node gt as the way of naming md says
+  shares ak an as at dq gf gt md mf unmet x0 y0
   walk i from 0 to SC[gf] {
     n = SN[16 * gf + i]
     t = ST[16 * gf + i]
     sv = SS[16 * gf + i]
-    as = sv
     when md == 4 {
       ; under the same name: the one stepped further stands; as far and different, both
       later = 0
       same = 0
-      walk j from 0 to SC[gt] {
-        when SN[16 * gt + j] == n {
-          when SS[16 * gt + j] > sv { later = 1 }
-          when SS[16 * gt + j] == sv and ST[16 * gt + j] == t { same = 1 }
+      walk j from 0 to NC[gt] {
+        when NN[16 * gt + j] == n {
+          when NS[16 * gt + j] > sv { later = 1 }
+          when NS[16 * gt + j] == sv and NT[16 * gt + j] == t { same = 1 }
         }
       }
       when later == 0 and same == 0 {
-        walk j from 0 to NC[gt] {
-          when NN[16 * gt + j] == n and NS[16 * gt + j] < sv { NS[16 * gt + j] = 99 }
-        }
         ; those stepped behind are taken out
-        k = 0
-        walk j from 0 to NC[gt] {
-          when NS[16 * gt + j] != 99 {
-            NN[16 * gt + k] = NN[16 * gt + j]  NT[16 * gt + k] = NT[16 * gt + j]  NS[16 * gt + k] = NS[16 * gt + j]
-            k += 1
-          }
+        walk {
+          dq = 99
+          walk j from 0 to NC[gt] { when NN[16 * gt + j] == n and NS[16 * gt + j] < sv { dq = j } }
+          close when dq == 99
+          ak = gt  do drop_at
         }
-        NC[gt] = k
-        ak = gt  an = n  at = t  do add
+        ak = gt  an = n  at = t  as = sv  do add
       }
-      next
-    }
-    has = 0
-    named = 0
-    walk j from 0 to SC[gt] {
-      m = SN[16 * gt + j]
-      u = ST[16 * gt + j]
-      when md == 0 or md == 1 {
-        when m == n { named = 1  when u == t { has = 1 } }
-      } else {
-        when u == t { has = 1 }
+    } else when md == 5 {
+      ; held already, or after it in what it was made into: nothing to give
+      skip = 0
+      walk j from 0 to NC[gt] {
+        when NN[16 * gt + j] == n {
+          when NT[16 * gt + j] == t { skip = 1 }
+          x0 = t  y0 = NT[16 * gt + j]  do made_from
+          when mf == 1 { skip = 1 }
+        }
       }
-    }
-    when has == 0 {
-      when md == 0 {
-        when named == 1 { unmet += 1 } else { ak = gt  an = n  at = t  do add }
-      } else when md == 1 { ak = gt  an = n  at = t  do add }
-      else when md == 2 { ak = gt  an = NC[gt]  at = t  do add }
-      else { ak = gt  an = t  at = t  do add }
+      when skip == 0 {
+        ; those it was made from are taken out
+        walk {
+          dq = 99
+          walk j from 0 to NC[gt] {
+            when NN[16 * gt + j] == n { x0 = NT[16 * gt + j]  y0 = t  do made_from  when mf == 1 { dq = j } }
+          }
+          close when dq == 99
+          ak = gt  do drop_at
+        }
+        ak = gt  an = n  at = t  as = 0  do add
+      }
+    } else {
+      has = 0
+      named = 0
+      walk j from 0 to NC[gt] {
+        m = NN[16 * gt + j]
+        u = NT[16 * gt + j]
+        when md == 0 or md == 1 {
+          when m == n { named = 1  when u == t { has = 1 } }
+        } else {
+          when u == t { has = 1 }
+        }
+      }
+      when has == 0 {
+        as = 0
+        when md == 0 {
+          when named == 1 { unmet += 1 } else { ak = gt  an = n  at = t  do add }
+        } else when md == 1 { ak = gt  an = n  at = t  do add }
+        else when md == 2 { ak = gt  an = NC[gt]  at = t  do add }
+        else { ak = gt  an = t  at = t  do add }
+      }
     }
   }
 }
+act made_from {  ; mf: 1 if text x0 is among what y0 was made from (its maker, its maker's maker, ...)
+  shares mf x0 y0
+  local c
+  mf = 0
+  c = FROM[y0]
+  walk { close when c == 0  when c == x0 { mf = 1  close }  c = FROM[c] }
+}
 act meeting {  ; nodes ma and mb meet
   shares gf gt ma mb
-  walk j from 0 to 48 { SN[j] = NN[j]  ST[j] = NT[j]  SS[j] = NS[j] }
-  walk k from 0 to 3 { SC[k] = NC[k] }
+  walk j from 0 to 64 { SN[j] = NN[j]  ST[j] = NT[j]  SS[j] = NS[j] }
+  walk k from 0 to 4 { SC[k] = NC[k] }
   gf = ma  gt = mb  do offer
   gf = mb  gt = ma  do offer
 }
 act put {  ; node pk is given text pt under name pn: as each way names it
-  shares ak an as at md ng pk pn pt
+  shares ak an as at md nm no pk pn pt
   ak = pk  at = pt  as = 0
-  when md == 0 or md == 1 or md == 4 { an = pn } else when md == 2 { an = NC[pk] } else { an = pt }
+  when md == 0 or md == 1 or md >= 4 { an = pn } else when md == 2 { an = NC[pk] } else { an = pt }
   do add
-  GN[ng] = pn
-  GT[ng] = pt
-  ng += 1
+  MT[nm] = pt
+  nm += 1
+  walk o from 0 to no { when OUT[2 * o] == pk and OUT[2 * o + 1] == pt { OUT[2 * o + 1] = 0 } }
 }
-act edit {  ; node ek's text under given name en becomes et (for place: the same place; for content: a new name)
-  shares ek en et md no
-  local q
+act change {  ; node ek's text et0 under given name en (place and content: the text et0 held) becomes et (0: out)
+  shares ak dq ek en et et0 md nm no
+  local q hit
+  hit = 99
   walk i from 0 to NC[ek] {
     q = 16 * ek + i
-    when ((md <= 1 or md == 4) and NN[q] == en) or (md == 2 and i == en) or (md == 3 and NT[q] == en) {
-      OUT[2 * no] = ek
-      OUT[2 * no + 1] = NT[q]
-      no += 1
+    when (md <= 1 or md == 4) and NN[q] == en and NT[q] == et0 { hit = i }
+    when md == 5 and NN[q] == en and (NT[q] == et0 or (et0 == 0 and NT[q] >= 50)) { hit = i }
+    when (md == 2 or md == 3) and NT[q] == et0 { hit = i }
+  }
+  when hit != 99 {
+    q = 16 * ek + hit
+    OUT[2 * no] = ek
+    OUT[2 * no + 1] = NT[q]
+    no += 1
+    when et != 0 {
+      MT[nm] = et
+      nm += 1
+      walk o from 0 to no { when OUT[2 * o] == ek and OUT[2 * o + 1] == et { OUT[2 * o + 1] = 0 } }
+    }
+    when md == 4 {
       NT[q] = et
       NS[q] += 1
+    } else when md == 5 {
+      ; taking out: a nothing, made from the text
+      when et == 0 { et = 50 + no }
+      FROM[et] = NT[q]
+      NT[q] = et
+    } else when et == 0 {
+      ak = ek  dq = hit  do drop_at
+    } else {
+      NT[q] = et
       when md == 3 { NN[q] = et }
     }
   }
 }
 act look {  ; what the nodes hold now, said
-  shares md nn ng no unmet
-  local same lost twice differ kept back hit x y
-  ; the same: every node holds every (name, text) the others hold (for place and content: every text)
+  shares md nm nn no unmet
+  local same lost twice differ back two hit x y
   same = 1
   walk a from 0 to nn {
     walk b from 0 to nn {
       walk i from 0 to NC[a] {
         hit = 0
         walk j from 0 to NC[b] {
-          when md <= 1 or md == 4 { when NN[16 * a + i] == NN[16 * b + j] and NT[16 * a + i] == NT[16 * b + j] { hit = 1 } }
+          when md <= 1 or md >= 4 { when NN[16 * a + i] == NN[16 * b + j] and NT[16 * a + i] == NT[16 * b + j] { hit = 1 } }
           else { when NT[16 * a + i] == NT[16 * b + j] { hit = 1 } }
         }
         when hit == 0 { same = 0 }
       }
     }
   }
-  ; lost: a text given (and not edited away by its own node) that no node holds
   lost = 0
-  walk g from 0 to ng {
+  walk g from 0 to nm {
     hit = 0
-    walk a from 0 to nn { walk i from 0 to NC[a] { when NT[16 * a + i] == GT[g] { hit = 1 } } }
+    walk a from 0 to nn { walk i from 0 to NC[a] { when NT[16 * a + i] == MT[g] { hit = 1 } } }
     x = 0
-    walk o from 0 to no { when OUT[2 * o + 1] == GT[g] { x = 1 } }
+    walk o from 0 to no { when OUT[2 * o + 1] == MT[g] { x = 1 } }
     when hit == 0 and x == 0 { lost += 1 }
   }
   twice = 0
   walk a from 0 to nn {
-    walk i from 0 to NC[a] { walk j from i + 1 to NC[a] { when NT[16 * a + i] == NT[16 * a + j] { twice += 1 } } }
+    walk i from 0 to NC[a] {
+      walk j from i + 1 to NC[a] { when NT[16 * a + i] != 0 and NT[16 * a + i] < 50 and NT[16 * a + i] == NT[16 * a + j] { twice += 1 } }
+    }
   }
-  ; differ: a name both of two nodes hold, calling a text at one that it does not call at the other
   differ = 0
   walk a from 0 to nn {
     walk b from a + 1 to nn {
@@ -164,80 +227,158 @@ act look {  ; what the nodes hold now, said
       }
     }
   }
-  ; kept: a given name still calling its text somewhere
-  kept = 0
-  walk g from 0 to ng {
-    hit = 0
-    walk a from 0 to nn { walk i from 0 to NC[a] { when NN[16 * a + i] == GN[g] and NT[16 * a + i] == GT[g] { hit = 1 } } }
-    kept += hit
-  }
-  ; back: a text a node took out, held by that node again
+  ; back: a text a node changed or took out, held by it again
   back = 0
   walk o from 0 to no {
-    walk i from 0 to NC[OUT[2 * o]] { when NT[16 * OUT[2 * o] + i] == OUT[2 * o + 1] { back += 1 } }
+    walk i from 0 to NC[OUT[2 * o]] { when NT[16 * OUT[2 * o] + i] == OUT[2 * o + 1] and OUT[2 * o + 1] != 0 { back += 1 } }
   }
-  when md == 0 { say "    given            " } else when md == 1 { say "    given, all       " } else when md == 2 { say "    place            " }
-  else when md == 3 { say "    content          " } else { say "    given, stepped   " }
-  say "same ", same, "  lost ", lost, "  twice ", twice, "  differ ", differ, "  unmet ", unmet, "  kept ", kept, "/", ng, "  back ", back, "\n"
+  two = 0
+  walk a from 0 to nn {
+    walk i from 0 to NC[a] {
+      x = 0
+      walk j from 0 to i { when NN[16 * a + j] == NN[16 * a + i] { x = 1 } }
+      when x == 0 {
+        y = 0
+        walk j from i + 1 to NC[a] { when NN[16 * a + j] == NN[16 * a + i] and NT[16 * a + j] != NT[16 * a + i] { y = 1 } }
+        two += y
+      }
+    }
+  }
+  when md == 0 { say "    given        " } else when md == 1 { say "    given, all   " } else when md == 2 { say "    place        " }
+  else when md == 3 { say "    content      " } else when md == 4 { say "    stepped      " } else { say "    made from    " }
+  say "same ", same, "  lost ", lost, "  twice ", twice, "  differ ", differ, "  unmet ", unmet, "  back ", back, "  two ", two
+}
+act keep {  ; what is held now, kept to be compared
+  walk j from 0 to 64 { KN[j] = NN[j]  KT[j] = NT[j]  KS[j] = NS[j] }
+  walk k from 0 to 4 { KC[k] = NC[k] }
+}
+act same_kept {  ; sk: every node holds now what it held when kept (the same entries, any order)
+  shares nn sk
+  local hit
+  sk = 1
+  walk a from 0 to nn {
+    when KC[a] != NC[a] { sk = 0 }
+    walk i from 0 to NC[a] {
+      hit = 0
+      walk j from 0 to KC[a] { when KN[16 * a + j] == NN[16 * a + i] and KT[16 * a + j] == NT[16 * a + i] { hit = 1 } }
+      when hit == 0 { sk = 0 }
+    }
+  }
+}
+act round {  ; every node meets every other, again, until nothing changes (at most 6 rounds)
+  shares ma mb nn sk
+  walk r from 0 to 6 {
+    do keep
+    walk a from 0 to nn { walk b from a + 1 to nn { ma = a  mb = b  do meeting } }
+    do same_kept
+    close when sk == 1
+  }
+}
+act begin_all {  ; nodes 0 .. nn - 1, all holding text 11 under name 1 (as each way names it)
+  shares md nm nn pk pn pt
+  walk a from 0 to nn { pk = a  pn = 1  pt = 11  do put }
+  nm = 1
+}
+act ch {  ; node ek's text under name 1, now ec0, becomes ec
+  shares ec ec0 ek en et et0
+  en = 1  et0 = ec0  et = ec
+  do change
 }
 
-make NN 48
-make NT 48
-make NC 3
-make NS 48
-make SS 48
-make SN 48
-make ST 48
-make SC 3
-make GN 32
-make GT 32
+make NN 64
+make NT 64
+make NS 64
+make NC 4
+make SN 64
+make ST 64
+make SS 64
+make SC 4
+make MT 32
 make OUT 32
-walk sc from 0 to 9 {
+make KN 64
+make KT 64
+make KS 64
+make KC 4
+make FROM 128
+walk sc from 0 to 16 {
   when sc == 0 { say "1. different texts, different names: A (a: t1), B (b: t2); A meets B\n" }
-  when sc == 1 { say "2. the same text, the same name: A (a: t1), B (a: t1); A meets B\n" }
+  when sc == 1 { say "2. the same text, the same name: A, B (a: t1); A meets B\n" }
   when sc == 2 { say "3. the same text, two names: A (a: t1), B (b: t1); A meets B\n" }
   when sc == 3 { say "4. two texts, one name: A (a: t1), B (a: t2); A meets B\n" }
   when sc == 4 { say "5. a text put twice in one node: A (a: t1, b: t1), B (); A meets B\n" }
   when sc == 5 { say "6. three in a ring: A (a: t1), B (b: t2), C (a: t3); A-B, B-C, C-A, A-B\n" }
-  when sc == 6 { say "7. an edit: A (a: t1) meets B; then A's a becomes t4; A meets B again\n" }
-  when sc == 8 { say "9. an edit and an old copy: A, B, C all (a: t1); A's a becomes t4; A meets B; B meets C; C meets A\n" }
-  when sc == 7 { say "8. an edit met by an edit: A, B both (a: t1); A's a becomes t4, B's becomes t5; they meet\n" }
-  walk m0 from 0 to 5 {
+  when sc == 6 { say "7. a change: A, B (a: t1); A's a becomes t4; they meet\n" }
+  when sc == 7 { say "8. a change met by a change: A, B (a: t1); A's a becomes t4, B's t5; they meet\n" }
+  when sc == 8 { say "9. a change and an old copy: A, B, C (a: t1); A's a becomes t4; A-B, B-C, C-A\n" }
+  when sc == 9 { say "10. taken out: A, B (a: t1); A takes a out; they meet\n" }
+  when sc == 10 { say "11. renamed: A, B (a: t1); A calls it b instead; they meet\n" }
+  when sc == 11 { say "12. changes of different count: A, B (a: t1); A's a becomes t4 then t6, B's t5; they meet\n" }
+  when sc == 12 { say "13. changed and changed back: A, B (a: t1); A's a becomes t4, then t1 again; they meet\n" }
+  when sc == 13 { say "14. taken out and put again: A, B (a: t1); A takes a out, then puts a: t7; they meet\n" }
+  when sc == 14 { say "15. taken out at one, changed at the other: A, B (a: t1); A takes a out, B's a becomes t5; they meet\n" }
+  when sc == 15 { say "16. two changes, met in either order: A, B, C (a: t1); A's a becomes t4, C's t5; B meets A then C, or C then A; then all meet until nothing changes\n" }
+  walk m0 from 0 to 6 {
     md = m0
-    NC[0] = 0  NC[1] = 0  NC[2] = 0
-    ng = 0  no = 0  unmet = 0  nn = 2
-    when sc == 0 { pk = 0  pn = 1  pt = 11  do put  pk = 1  pn = 2  pt = 12  do put  ma = 0  mb = 1  do meeting }
-    when sc == 1 { pk = 0  pn = 1  pt = 11  do put  pk = 1  pn = 1  pt = 11  do put  ma = 0  mb = 1  do meeting }
-    when sc == 2 { pk = 0  pn = 1  pt = 11  do put  pk = 1  pn = 2  pt = 11  do put  ma = 0  mb = 1  do meeting }
-    when sc == 3 { pk = 0  pn = 1  pt = 11  do put  pk = 1  pn = 1  pt = 12  do put  ma = 0  mb = 1  do meeting }
-    when sc == 4 { pk = 0  pn = 1  pt = 11  do put  pk = 0  pn = 2  pt = 11  do put  ma = 0  mb = 1  do meeting }
-    when sc == 5 {
-      nn = 3
-      pk = 0  pn = 1  pt = 11  do put  pk = 1  pn = 2  pt = 12  do put  pk = 2  pn = 1  pt = 13  do put
-      ma = 0  mb = 1  do meeting  ma = 1  mb = 2  do meeting  ma = 2  mb = 0  do meeting  ma = 0  mb = 1  do meeting
+    walk od from 0 to 2 {
+      next when od == 1 and sc != 15
+      NC[0] = 0  NC[1] = 0  NC[2] = 0  NC[3] = 0
+      nm = 0  no = 0  unmet = 0  nn = 2
+      walk j from 0 to 128 { FROM[j] = 0 }
+      when sc == 0 { pk = 0  pn = 1  pt = 11  do put  pk = 1  pn = 2  pt = 12  do put  ma = 0  mb = 1  do meeting }
+      when sc == 1 { do begin_all  ma = 0  mb = 1  do meeting }
+      when sc == 2 { pk = 0  pn = 1  pt = 11  do put  pk = 1  pn = 2  pt = 11  do put  ma = 0  mb = 1  do meeting }
+      when sc == 3 { pk = 0  pn = 1  pt = 11  do put  pk = 1  pn = 1  pt = 12  do put  ma = 0  mb = 1  do meeting }
+      when sc == 4 { pk = 0  pn = 1  pt = 11  do put  pk = 0  pn = 2  pt = 11  do put  ma = 0  mb = 1  do meeting }
+      when sc == 5 {
+        nn = 3
+        pk = 0  pn = 1  pt = 11  do put  pk = 1  pn = 2  pt = 12  do put  pk = 2  pn = 1  pt = 13  do put
+        ma = 0  mb = 1  do meeting  ma = 1  mb = 2  do meeting  ma = 2  mb = 0  do meeting  ma = 0  mb = 1  do meeting
+      }
+      when sc == 6 { do begin_all  ek = 0  ec0 = 11  ec = 14  do ch  ma = 0  mb = 1  do meeting }
+      when sc == 7 { do begin_all  ek = 0  ec0 = 11  ec = 14  do ch  ek = 1  ec = 15  do ch  ma = 0  mb = 1  do meeting }
+      when sc == 8 {
+        nn = 3  do begin_all
+        ek = 0  ec0 = 11  ec = 14  do ch
+        ma = 0  mb = 1  do meeting  ma = 1  mb = 2  do meeting  ma = 2  mb = 0  do meeting
+      }
+      when sc == 9 { do begin_all  ek = 0  ec0 = 11  ec = 0  do ch  ma = 0  mb = 1  do meeting }
+      when sc == 10 {
+        do begin_all
+        ; called b instead: a taken out, the text put under b
+        ek = 0  ec0 = 11  ec = 0  do ch
+        pk = 0  pn = 2  pt = 11  do put
+        ma = 0  mb = 1  do meeting
+      }
+      when sc == 11 {
+        do begin_all
+        ek = 0  ec0 = 11  ec = 14  do ch  ec0 = 14  ec = 16  do ch
+        ek = 1  ec0 = 11  ec = 15  do ch
+        ma = 0  mb = 1  do meeting
+      }
+      when sc == 12 { do begin_all  ek = 0  ec0 = 11  ec = 14  do ch  ec0 = 14  ec = 11  do ch  ma = 0  mb = 1  do meeting }
+      when sc == 13 {
+        do begin_all
+        ek = 0  ec0 = 11  ec = 0  do ch
+        when md >= 4 { ek = 0  ec0 = 0  ec = 17  do ch } else { pk = 0  pn = 1  pt = 17  do put }
+        ma = 0  mb = 1  do meeting
+      }
+      when sc == 14 {
+        do begin_all
+        ek = 0  ec0 = 11  ec = 0  do ch
+        ek = 1  ec0 = 11  ec = 15  do ch
+        ma = 0  mb = 1  do meeting
+      }
+      when sc == 15 {
+        nn = 3  do begin_all
+        ek = 0  ec0 = 11  ec = 14  do ch
+        ek = 2  ec0 = 11  ec = 15  do ch
+        when od == 0 { ma = 1  mb = 0  do meeting  mb = 2  do meeting } else { ma = 1  mb = 2  do meeting  mb = 0  do meeting }
+        do round
+      }
+      when od == 0 and sc == 15 { do keep }
+      when sc != 15 or od == 1 { do look }
+      when sc == 15 and od == 1 { do same_kept  say "  order ", sk }
+      when sc != 15 or od == 1 { say "\n" }
     }
-    when sc == 6 {
-      pk = 0  pn = 1  pt = 11  do put  ma = 0  mb = 1  do meeting
-      ek = 0  et = 14
-      when md <= 1 or md == 4 { en = 1 } else when md == 2 { en = 0 } else { en = 11 }
-      do edit
-      ma = 0  mb = 1  do meeting
-    }
-    when sc == 7 {
-      pk = 0  pn = 1  pt = 11  do put  ma = 0  mb = 1  do meeting
-      when md <= 1 or md == 4 { en = 1 } else when md == 2 { en = 0 } else { en = 11 }
-      ek = 0  et = 14  do edit
-      when md <= 1 or md == 4 { en = 1 } else when md == 2 { en = 0 } else { en = 11 }
-      ek = 1  et = 15  do edit
-      ma = 0  mb = 1  do meeting
-    }
-    when sc == 8 {
-      nn = 3
-      pk = 0  pn = 1  pt = 11  do put  ma = 0  mb = 1  do meeting  mb = 2  do meeting
-      when md <= 1 or md == 4 { en = 1 } else when md == 2 { en = 0 } else { en = 11 }
-      ek = 0  et = 14  do edit
-      ma = 0  mb = 1  do meeting  ma = 1  mb = 2  do meeting  ma = 2  mb = 0  do meeting
-    }
-    do look
   }
 }
