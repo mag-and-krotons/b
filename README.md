@@ -1,7 +1,25 @@
 # B
 
-B is a language and the structure it carries, built from nothing but itself: its compiler and assembler are written in
-B and build B (`bin/b`), and its programs talk to Linux directly, with no other compiler, assembler, linker or library.
+B is a foundation for computing, from one act: a text is read against what is held; what does not stand there is its
+remainder; the text comes back from the two alone. From that act come the language, the self-hosting compiler, the boot
+of a bare machine (no Linux, no C), the store that survives reboots, the exact merge of texts held as the steps that
+made them, and two bare machines meeting over a wire. False texts are refused. Two steps under one name, made
+differently, are reported, not hidden. Nothing is searched or fitted: no hashes tuned, no parameters. Nodes agree with
+no centre.
+
+The whole stack is 12,046 lines, in 58 files of `.b`, `.sa` and `.s`:
+
+    find . -type f \( -name '*.b' -o -name '*.sa' -o -name '*.s' \) | sort | xargs wc -l
+
+(That count is this repository, tests, `sim/names.b` and `tools/unpack.b` included.) One person can read it, from the
+seed to bare metal, with nothing underneath. The trusting-trust question becomes checkable: the compiler, the assembler,
+the runtime and the boot are those lines, and the seed rebuilds to the same bytes.
+
+`bin/b` is the one binary here, the seed: 183,731 bytes, sha256
+`727d7ac6588c70bccc053ec825094c97bfa0c737587e99371182607cc167b2d8` (`sha256sum bin/b`). Built from `b.b` by itself, and
+then again by that result, it is `bin/b` again:
+
+    bin/b b.b b2 && ./b2 b.b b3 && cmp b2 bin/b && cmp b3 bin/b && echo the same bytes
 
     bin/b PROGRAM.b PROGRAM                         # B -> B assembly -> machine code, in one B program
     bin/b bcc.b bcc && ./bcc PROGRAM.b PROGRAM.s    # the B assembly itself, to read (bas.b assembles it alone)
