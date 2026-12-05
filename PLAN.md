@@ -29,6 +29,9 @@ Found in B on the way, and fixed: an act or a whole named twice is now refused.
 The assembly on the machine itself (2026-12-05): the operations that were calls into B acts, band by band, are now
 machine code (`sam.s`): values packed 16 bands to a word, two bands at a time through tables walked from the band.
 Measured against B itself, the same programs, the same results: a loop of a million additions 0.12 s -> 0.05 s; a
-text's remainder 0.11 s -> 0.06 s; two stores of the repository's texts meeting 5.4 s -> 1.95 s. Next: what still runs
-in B acts on the hot path (counting a value up one step at a time when files and streams are read), then values kept
-in the machine's registers between instructions.
+text's remainder 0.11 s -> 0.06 s; two stores of the repository's texts meeting 5.4 s -> 1.95 s. Measured next (not
+assumed): reading a store, counts and all, is 0.06 s and is left as it is; TIMES was the costliest instruction (about
+50 ns: it scanned every byte of both values and cleared its whole workspace each time) and now reads only as far as
+the values reach: indexing what is held 0.28 s -> 0.20 s, the meeting 1.95 s -> 1.62 s. What remains in a meeting is
+mostly the remainder's own search (up to 144 places tried at each position), which is how it is made, not a cost of
+the machine code.

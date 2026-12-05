@@ -363,34 +363,25 @@ M_times:
         LOAD1 r14 r12 r2 1 0
         XOR r13 r14
         PUSH r13
+        ; how many bytes of bands each has: the top word first, then the byte in it
+        COPY r0 r10
+        CALL M_nbytes
+        COPY r3 r0
+        COPY r0 r9
+        CALL M_nbytes
+        COPY r14 r0
+        ; what is made, at home as far as the product can reach (and a word more for its last lap)
         LOAD8 r15 - - 1 V_B_MW
+        COPY r2 r3
+        ADD r2 r14
+        ADDI r2 16
         SET r0 0
         SET r1 0
 Mt_z:
         STORE8 r15 r1 1 0 r0
         ADDI r1 8
-        CMPI r1 136
+        CMP r1 r2
         JB Mt_z
-        ; how many bytes of bands each has
-        SET r3 32
-Mt_na:
-        CMPI r3 0
-        JE Mt_nad
-        LOAD1 r0 r10 r3 1 -1
-        CMPI r0 0
-        JNE Mt_nad
-        SUBI r3 1
-        JMP Mt_na
-Mt_nad:
-        SET r14 32
-Mt_nb:
-        CMPI r14 0
-        JE Mt_nbd
-        LOAD1 r0 r9 r14 1 -1
-        CMPI r0 0
-        JNE Mt_nbd
-        SUBI r14 1
-        JMP Mt_nb
 Mt_nbd:
         LOAD8 r12 - - 1 V_B_MP
         LOAD8 r13 - - 1 V_B_MA
@@ -469,3 +460,32 @@ Mt_done:
         STORE8 r11 - 1 24 r0
         POP r13
         JMP M_sidek
+
+; r0 := how many bytes of bands the words at r0 hold (the highest byte not at home, and one). r9 .. r11, r3, r6, r13,
+; r14 kept.
+M_nbytes:
+        COPY r12 r0
+        SET r7 24
+Mn_w:
+        LOAD8 r8 r12 r7 1 0
+        CMPI r8 0
+        JNE Mn_b
+        CMPI r7 0
+        JE Mn_none
+        SUBI r7 8
+        JMP Mn_w
+Mn_none:
+        SET r0 0
+        RET
+Mn_b:
+        ; the bytes below the word, and those of the word up to its highest not at home
+        COPY r0 r7
+        ADDI r0 1
+Mn_s:
+        SHRI r8 8
+        CMPI r8 0
+        JE Mn_d
+        ADDI r0 1
+        JMP Mn_s
+Mn_d:
+        RET
