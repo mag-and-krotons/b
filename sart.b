@@ -10,7 +10,8 @@
 ;   sa_home                      sa_f: 1 if register sa_i is at home
 ;   sa_turn                      registers sa_i .. sa_i + 3, a twist (1, zeta, zeta^2, zeta^3), times zeta
 ;   sa_say                       register sa_i written in decimal (a - before it when below home)
-;   sa_read  sa_write            a text from / to the file of argument sa_n, the cells from 0
+;   sa_read  sa_write            a text from / to the file of argument sa_n, the cells from register sa_j
+;   sa_readp sa_writep           the same for a file of positions: each cell its 8 bands, as they are
 ;   sa_load  sa_store            register sa_k := cell (register sa_j); cell (register sa_j) := register sa_i
 ;   sa_bands                     register sa_i closed at sa_n bands
 use "base.b"
@@ -153,11 +154,11 @@ act sa_say {
   say raw VTX ntx
 }
 
-; ---- memory: cells of up to 4 bands; texts in and out ----
-; A file's bytes become positions at the edge: a value stepped from home once per byte gives each byte's bands (BV),
-; and the same walk gives each bands' byte back (VBY). A cell holds 4 bands. An address is a value; where its cell is
+; ---- memory: cells of up to 8 bands; texts in and out ----
+; Two million cells. A file's bytes become positions at the edge: a value stepped from home once per byte gives each byte's bands (BV),
+; and the same walk gives each bands' byte back (VBY). A cell holds 8 bands. An address is a value; where its cell is
 ; in the machine's memory is the one step taken from the structure into the machine.
-whole MEM u8        ; the cells, 4 bands each
+whole MEM u8        ; the cells, 8 bands each
 whole BV u32        ; per byte: its 4 bands, a pair a byte
 whole VBY u16       ; per 3 bands (band0 | band1 << 4 | band2 << 8): the byte
 whole SFA u8        ; a file's bytes
@@ -169,7 +170,7 @@ act sa_mem_start {  ; the byte walk, and a memory of cells
   local c
   make BV 256
   make VBY 4096
-  make MEM 4 * 65536
+  make MEM 8 * 2097152
   na = 0
   walk b from 0 to 256 {
     c = PC[0] | (PC[0] << 8) | (PC[0] << 16) | (PC[0] << 24)
@@ -190,16 +191,16 @@ act sa_load {  ; register sa_k := the cell at register sa_j
   shares sa_at sa_j sa_k
   do sa_addr
   n = 0
-  walk m from 0 to 4 { SR[64 * sa_k + m] = MEM[4 * sa_at + m]  when MEM[4 * sa_at + m] != PC[0] { n = m + 1 } }
+  walk m from 0 to 8 { SR[64 * sa_k + m] = MEM[8 * sa_at + m]  when MEM[8 * sa_at + m] != PC[0] { n = m + 1 } }
   SN[sa_k] = n
   SS[sa_k] = 0
 }
-act sa_store {  ; the cell at register sa_j := register sa_i (its lowest 4 bands)
+act sa_store {  ; the cell at register sa_j := register sa_i (its lowest 8 bands)
   shares sa_at sa_i sa_j
   do sa_addr
-  walk m from 0 to 4 {
-    MEM[4 * sa_at + m] = PC[0]
-    when m < SN[sa_i] { MEM[4 * sa_at + m] = SR[64 * sa_i + m] }
+  walk m from 0 to 8 {
+    MEM[8 * sa_at + m] = PC[0]
+    when m < SN[sa_i] { MEM[8 * sa_at + m] = SR[64 * sa_i + m] }
   }
 }
 act sa_bands {  ; register sa_i closed at sa_n bands: what lies above them, dropped
@@ -218,16 +219,10 @@ act sa_path {  ; SFP: program argument sa_n, and a 0
   walk j from 0 to #SFQ { SFP[j] = SFQ[j] }
   SFP[#SFQ] = 0
 }
-act sa_read {  ; the text named by argument sa_n into the cells from 0; register sa_k: how many, counted by steps
-  shares na nb nr sa_k sa_n vd
-  local c
-  do sa_path
-  take SFA from path SFP
-  when #SFA > 65536 { say "sa: a text of more than 65536 symbols\n"  end 1 }
+act sa_count {  ; register sa_k := sc0, counted on the structure one step at a time
+  shares na nb nr sa_k sc0 vd
   na = 0
-  walk p from 0 to #SFA {
-    c = BV[SFA[p]]
-    walk m from 0 to 4 { MEM[4 * p + m] = (c >> (8 * m)) & 255 }
+  walk p from 0 to sc0 {
     vd = 1  do v_small
     do v_add
     do v_ra
@@ -236,14 +231,58 @@ act sa_read {  ; the text named by argument sa_n into the cells from 0; register
   SN[sa_k] = na
   SS[sa_k] = 0
 }
-act sa_write {  ; the cells 0 .. (register sa_i) - 1 to the file named by argument sa_n, a byte each
+act sa_read {  ; the text named by argument sa_n into the cells from (register sa_j) on; register sa_k: how many
+  shares na nb nr sa_at sa_j sa_k sa_n sc0 vd
+  local c
+  do sa_path
+  take SFA from path SFP
+  do sa_addr
+  when sa_at + #SFA > #MEM / 8 { say "sa: a text larger than the cells\n"  end 1 }
+  walk p from 0 to #SFA {
+    c = BV[SFA[p]]
+    walk m from 0 to 4 { MEM[8 * (sa_at + p) + m] = (c >> (8 * m)) & 255 }
+    walk m from 4 to 8 { MEM[8 * (sa_at + p) + m] = PC[0] }
+  }
+  sc0 = #SFA  do sa_count
+}
+act sa_write {  ; the cells from (register sa_j), (register sa_i) of them, to the file named by argument sa_n, a byte each
   shares sa_at sa_i sa_j sa_n
-  local n
+  local n a0 q
+  a0 = sa_j
   sa_j = sa_i
   do sa_addr
   n = sa_at
+  sa_j = a0
+  do sa_addr
   make SFA n
-  walk p from 0 to n { SFA[p] = VBY[MEM[4 * p] | (MEM[4 * p + 1] << 4) | (MEM[4 * p + 2] << 8)] }
+  walk p from 0 to n {
+    q = 8 * (sa_at + p)
+    SFA[p] = VBY[MEM[q] | (MEM[q + 1] << 4) | (MEM[q + 2] << 8)]
+  }
   do sa_path
   give SFA n to path SFP
+}
+act sa_readp {  ; a file of positions (each cell its 8 bands, a pair a byte) into the cells from (register sa_j) on;
+  ; register sa_k: how many cells
+  shares na nb nr sa_at sa_j sa_k sa_n sc0 vd
+  do sa_path
+  take SFA from path SFP
+  do sa_addr
+  when sa_at + #SFA / 8 > #MEM / 8 { say "sa: more positions than the cells\n"  end 1 }
+  walk p from 0 to #SFA { MEM[8 * sa_at + p] = SFA[p] }
+  sc0 = #SFA / 8  do sa_count
+}
+act sa_writep {  ; the cells from (register sa_j), (register sa_i) of them, to the file named by argument sa_n, as they are
+  shares sa_at sa_i sa_j sa_n
+  local n a0
+  a0 = sa_j
+  sa_j = sa_i
+  do sa_addr
+  n = sa_at
+  sa_j = a0
+  do sa_addr
+  make SFA 8 * n
+  walk p from 0 to 8 * n { SFA[p] = MEM[8 * sa_at + p] }
+  do sa_path
+  give SFA 8 * n to path SFP
 }

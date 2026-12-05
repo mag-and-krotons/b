@@ -1,6 +1,7 @@
 ; walk: where a text stands on the structure: each symbol turned by its own twist, zeta^(d + 1), and all of it summed;
 ; what does not come back is the walk's remainder (band.b's walk, here on the structure's assembly)
-        READ R1 1          ; the text; R1 its length
+        SET R2 0
+        READ R1 R2 1       ; the text, from cell 0; R1 its length
         SET R12 0          ; the remainder: R12 + R13 zeta + R14 zeta^2 + R15 zeta^3
         SET R13 0
         SET R14 0

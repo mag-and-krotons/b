@@ -14,9 +14,12 @@
 ;   SAME A B L       to L if A and B are the same          WALK R N L     R one step on; back to L while R is before N
 ;   JUMP L           to L          L:   a place in the program
 ;   SAY A            A written in decimal                  SAYT "text"    the text (\n a new line)
-;   READ R k         the text named by the program's argument k into the cells from 0; R: how many symbols
-;   WRITE R k        the cells 0 .. R - 1 to the file named by argument k
-;   LOAD R A         R := the cell at A                    STORE R A      the cell at A := R (its lowest 4 bands)
+;   READ R A k       the text named by the program's argument k into the cells from A on; R: how many symbols
+;   WRITE R A k      R cells from A on to the file named by argument k, a byte each
+;   READP R A k      a file of positions (each cell its 8 bands) into the cells from A on; R: how many cells
+;   WRITEP R A k     R cells from A on to the file named by argument k, as they are
+;   LOAD R A         R := the cell at A                    STORE R A      the cell at A := R (its lowest 8 bands)
+;   DO L             go to L, and come back here at its BACK   BACK           back to where the DO was
 ;   BANDS R k        R closed at k bands (what lies above them dropped)
 ;   END              the end
 ; Comments start with ';'.
@@ -198,6 +201,10 @@ act sa_line {  ; the instruction on this line
       text SAT "LOAD"  do tok_is  when sti == 1 { ins = 18 }
       text SAT "STORE"  do tok_is  when sti == 1 { ins = 19 }
       text SAT "BANDS"  do tok_is  when sti == 1 { ins = 20 }
+      text SAT "READP"  do tok_is  when sti == 1 { ins = 21 }
+      text SAT "WRITEP"  do tok_is  when sti == 1 { ins = 22 }
+      text SAT "DO"  do tok_is  when sti == 1 { ins = 23 }
+      text SAT "BACK"  do tok_is  when sti == 1 { ins = 24 }
       when ins == 0 { text SAT "no such instruction"  do sa_err }
       when ins == 1 {
         wn = 3  do want
@@ -305,28 +312,41 @@ act sa_line {  ; the instruction on this line
         when rg > 12 { text SAT "TURN takes R0 .. R12: the twist is it and the three after it"  do sa_err }
         do set_i  text SAT "sa_turn"  do call_t
       }
-      when ins == 16 or ins == 17 or ins == 20 {
-        wn = 3  do want
-        ; the number after the register: an argument's place, or how many bands
-        at = 2
+      when ins == 16 or ins == 17 or ins == 20 or ins == 21 or ins == 22 {
+        wn = 3
+        when ins != 20 { wn = 4 }
+        do want
+        ; the number last on the line: an argument's place, or how many bands
+        at = wn - 1
         k = 0
-        walk j from 0 to SKL[2] {
-          c = SAS[SKO[2] + j]
+        walk j from 0 to SKL[at] {
+          c = SAS[SKO[at] + j]
           when c < 48 or c > 57 { text SAT "a decimal number here"  do sa_err }
           k = k * 10 + c - 48
         }
         text SAT "SET r0 "  do a_t  an = k  do a_n  do a_nl
         text SAT "STORE8 - - 1 V_sa_n r0"  do a_line
+        when ins != 20 { at = 2  do sreg  do set_j }
         at = 1  do sreg
         when ins == 16 { do set_k  text SAT "sa_read"  do call_t }
         when ins == 17 { do set_i  text SAT "sa_write"  do call_t }
         when ins == 20 { do set_i  text SAT "sa_bands"  do call_t }
+        when ins == 21 { do set_k  text SAT "sa_readp"  do call_t }
+        when ins == 22 { do set_i  text SAT "sa_writep"  do call_t }
       }
       when ins == 18 or ins == 19 {
         wn = 3  do want
         at = 2  do sreg  do set_j
         at = 1  do sreg
         when ins == 18 { do set_k  text SAT "sa_load"  do call_t } else { do set_i  text SAT "sa_store"  do call_t }
+      }
+      when ins == 23 {
+        wn = 2  do want
+        text SAT "CALL "  do a_t  at = 1  do a_label  do a_nl
+      }
+      when ins == 24 {
+        wn = 1  do want
+        text SAT "RET"  do a_line
       }
       when ins == 14 {
         wn = 1  do want

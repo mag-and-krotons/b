@@ -555,6 +555,53 @@ walk wt from 0 to 4 {
   when sm == 0 { text T "walk.sa: where a text stands differs from band.b's walk"  do bad }
 }
 say "on the assembly: texts in and out (turned around twice, the same); where a text stands, the same as band.b's walk\n"
+; a text's remainder against a held text, on the assembly, and the text again from the remainder alone
+do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "tests/rem.sa"  do arg_t  text T "remsa"  do arg_w
+text T "o.rsa"  do wpath_o  do go
+when st != 0 { text T "sa did not assemble tests/rem.sa"  do bad }
+do sb0  text T "sa"  do arg_w  text T "."  do arg_t  text T "tests/unrem.sa"  do arg_t  text T "unremsa"  do arg_w
+text T "o.ursa"  do wpath_o  do go
+when st != 0 { text T "sa did not assemble tests/unrem.sa"  do bad }
+; an edited text: sa.b with a line in 40 changed
+text T "sa.b"  do lit_pp  take F1 from path PP
+make F2 #F1 + #F1 / 4 + 64
+ne = 0
+nr = 1
+ls0 = 0
+walk q from 0 to #F1 + 1 {
+  when q == #F1 or F1[q] == 10 {
+    when q < #F1 or q > ls0 {
+      when nr % 40 == 7 { text T "-- changed --"  walk j from 0 to #T { F2[ne + j] = T[j] }  ne += #T }
+      else { walk j from ls0 to q { F2[ne + j - ls0] = F1[j] }  ne += q - ls0 }
+      F2[ne] = 10
+      ne += 1
+    }
+    nr += 1
+    ls0 = q + 1
+  }
+}
+text T "sa_edited"  do wpath  give F2 ne to path PP
+walk rt from 0 to 4 {
+  ; held, text: sa.b and its edit; sa.b and itself; band.b and README.md; sa.b and the empty text
+  do sb0  text T "remsa"  do arg_w
+  when rt == 3 { make F2 0  text T "empty0"  do wpath  give F2 0 to path PP }
+  when rt == 2 { text T "band.b" } else { text T "sa.b" }
+  make F4 #T  walk j from 0 to #T { F4[j] = T[j] }
+  do arg_t
+  when rt == 0 { text T "sa_edited"  do arg_w } else when rt == 1 { text T "sa.b"  do arg_t }
+  else when rt == 2 { text T "README.md"  do arg_t } else { text T "empty0"  do arg_w }
+  text T "x.rm"  do arg_w
+  text T "o.rm"  do wpath_o  do go
+  do sb0  text T "unremsa"  do arg_w  make T #F4  walk j from 0 to #F4 { T[j] = F4[j] }  do arg_t
+  text T "x.rm"  do arg_w  text T "x.back"  do arg_w
+  text T "o.ur"  do wpath_o  do go
+  text T "x.back"  do wpath
+  when rt == 0 { text T "sa_edited"  do wpath_q } else when rt == 1 { text T "sa.b"  do lit_pq }
+  else when rt == 2 { text T "README.md"  do lit_pq } else { text T "empty0"  do wpath_q }
+  do same_pq
+  when sm == 0 { text T "rem.sa: a text did not come back whole from its remainder"  do bad }
+}
+say "on the assembly: a text's remainder against a held text, and the text again from it alone, whole (an edited text, a text against itself, unrelated texts, the empty text)\n"
 say "the structure: the band and the twist home at 12, a steady walk back at 12, a walk and its half-lap echo cancel\n"
 
 ; ==== 3. a store of the repository's own texts ====

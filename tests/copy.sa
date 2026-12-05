@@ -1,5 +1,6 @@
 ; copy: a text read into the cells, written back out turned around, then read again and turned back: the same text
-        READ R1 1          ; argument 1: the text; R1 its length
+        SET R13 0
+        READ R1 R13 1      ; argument 1: the text, from cell 0; R1 its length
         SET R2 0           ; i
         TAKE R3 R1 R2      ; the last cell + 1
         SET R9 0
@@ -18,7 +19,7 @@ turn:   STEP R2
         STORE R10 R5
         ADD R12 R2 R2      ; 2i
         BEFORE R12 R1 turn
-empty:  WRITE R1 2
+empty:  WRITE R1 R13 2
         SAYT "symbols: "
         SAY R1
         SAYT "\n"
