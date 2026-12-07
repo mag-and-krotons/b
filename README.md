@@ -247,6 +247,29 @@ same twice, an altered file not held); every text's remainder against all the ot
 into one state with every text the same bytes, a text under a name it does not give never held; one node listening
 while three arrive in turn, stopping when a meeting changes nothing.
 
+## P-arity: the half turn in the whole numbers
+
+The sign a number acquires under its own half turns is its P-arity: each prime a half turn, so the P-arity of n is
+(−1)^Ω(n), Liouville's λ. Three programs read it with whole numbers only.
+
+    bin/b examples/parity_closure.b c && ./c     # the P-arities from closure alone, no primes; the walk at its centre
+    bin/b examples/parity_centre.b r && ./r      # the walk resolved at the centre of its half turn, to 10^8
+    bin/b examples/parity_shares.b s && ./s      # Mathlib's RiemannHypothesis in whole numbers and ratios
+
+Each number's walk over its divisors comes home to 0, except when n stands at the centre of its own half turn
+d ↔ n/d (a square), where it resolves to 1. So λ(n) = [n a square] − Σ λ(d) over the divisors below n, with no
+prime named, and it equals (−1)^Ω(n) at every n ≤ 10⁶. Read through the far end of the exchange, the walk at x is the
+count of centres less the walk at every x/b: L(x) = ⌊√x⌋ − Σ_{b≥2} L(⌊x/b⌋), held at every x ≤ 20,000.
+
+Resolved at the centre √x, the b ≥ 2 read the walk above the centre and below it; each side carries far more than the
+centres (1,354,210 and 1,368,094 at 10⁸), and what the two leave stays with the count of centres (13,884 against
+10,000), exactly at every power of ten to 10⁸.
+
+Mathlib's `RiemannHypothesis` says that at every closing of ζ's walk the mirror does not force, the share is 1/2. Held
+as exact fractions at the first five heights and shares 2/5, 1/2, 3/5: the two ends' shares F = ρ/(ρ−1) and
+R = 1/(1−ρ) close it together at every share (F + R = 1); they are equal in size, and the half turn s ↦ 1 − s̄ carries
+the closing to itself, only at 1/2. `examples/parity_*.expected` is what each program gives.
+
 ## The boy who knew infinity
 
 Srinivasa Ramanujan wrote 1 + 2 + 3 + ⋯ = −1/12. B reads that sum with the one act: the terms (or the partial

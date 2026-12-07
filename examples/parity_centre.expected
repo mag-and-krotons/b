@@ -1,0 +1,7 @@
+x 100   centre 10   above the centre -21   below the centre 33   L(x) = centre - above - below = -2   (walk: -2)
+x 1000   centre 31   above the centre -169   below the centre 214   L(x) = centre - above - below = -14   (walk: -14)
+x 10000   centre 100   above the centre -1086   below the centre 1280   L(x) = centre - above - below = -94   (walk: -94)
+x 100000   centre 316   above the centre -6705   below the centre 7309   L(x) = centre - above - below = -288   (walk: -288)
+x 1000000   centre 1000   above the centre -41465   below the centre 42995   L(x) = centre - above - below = -530   (walk: -530)
+x 10000000   centre 3162   above the centre -231448   below the centre 235452   L(x) = centre - above - below = -842   (walk: -842)
+x 100000000   centre 10000   above the centre -1354210   below the centre 1368094   L(x) = centre - above - below = -3884   (walk: -3884)
