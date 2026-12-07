@@ -1,0 +1,7 @@
+3^((p-1)/2) under p = 2^127 - 1: 170141183460469231731687303715884105726  (p - 1: half a turn; 3 is not a square there)
+3^(p-1) under p: 1
+n = p q = 392318858461667547569595655490009919272404068553904357377
+n = (n / a) a + (n mod a): 1
+the value, moved 3 steps to stand at home under both half turns
+the root, made by the holder of p and q: 168113788435523067527754340391777682446298640080056675324
+its square under n is the value: 1

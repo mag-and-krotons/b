@@ -9,6 +9,9 @@
 ;   v_times    VR := VA * VB                    v_order    vo: 0 if VA comes before VB, 1 the same, 2 after
 ;   v_small    VB := the value vd steps from home (vd < 12)
 ;   v_ra v_rb  VA := VR, VB := VR               v_ab       VB := VA
+;   base_room  the room for values made vroom bands (base_start makes 64)
+;   v_divmod   VQ := VA / VB (nq bands), VR := VA mod VB (VB not at home): from the top band down, what remains a lap
+;              up plus the band, VB taken away as often as it goes (fewer than 12 times)
 ;   v_read     VA := the value written in decimal in VTX[0 .. ntx)
 ;   v_write    VTX[0 .. ntx) := VA written in decimal
 
@@ -99,6 +102,17 @@ act base_start {  ; the band, walked once from home: everything after is read fr
     walk { close when (AT[b * 16 + r] & 15) == PC[0]  r = ST[r] & 15 }
     RT[b] = r
   }
+}
+
+act base_room {  ; values of up to vroom bands; a product of two of them fits
+  shares vroom
+  make VA 2 * vroom + 2
+  make VB 2 * vroom + 2
+  make VR 2 * vroom + 2
+  make VW 2 * vroom + 2
+  make VQ 2 * vroom + 2
+  make VTX 3 * vroom + 8
+  make VD 3 * vroom + 8
 }
 
 act v_trim {  ; nr: no top band of VR at home
@@ -277,4 +291,33 @@ act v_write {  ; VA in decimal: divided by ten again and again, each time from t
   }
   walk k from 0 to nd { VTX[k] = VD[nd - 1 - k] }
   ntx = nd
+}
+
+act v_divmod {  ; VQ := VA / VB (nq bands), VR := VA mod VB; VB is kept
+  shares na nb nq nr vo
+  local nw g j
+  walk j0 from 0 to na { VW[j0] = VA[j0] }
+  nw = na
+  na = 0
+  walk k from 0 to nw {
+    j = nw - 1 - k
+    ; what remains (VA), a lap up, and band j in its place
+    walk m from 0 to na { VA[na - m] = VA[na - 1 - m] }
+    VA[0] = VW[j]
+    na += 1
+    walk { close when na == 0  close when VA[na - 1] != PC[0]  na -= 1 }
+    g = PC[0]
+    walk {
+      do v_order
+      close when vo == 0
+      do v_take
+      do v_ra
+      g = ST[g] & 15
+    }
+    VQ[j] = g
+  }
+  nq = nw
+  walk { close when nq == 0  close when VQ[nq - 1] != PC[0]  nq -= 1 }
+  walk j0 from 0 to na { VR[j0] = VA[j0] }
+  nr = na
 }
