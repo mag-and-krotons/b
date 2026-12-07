@@ -1,0 +1,4 @@
+3^(p-1) under p = 2^127 - 1: 0 0 0 ... lowest 1
+3^((p-1)/2) under p, the top cells first: 4977 206648144 61532901 ... lowest 69533694
+m = 7^547 + 4: 54 cells
+7^m under m, the top cells first: 36751 129645871 420937442 ... lowest 5094498

@@ -489,3 +489,42 @@ Mn_s:
         JMP Mn_s
 Mn_d:
         RET
+
+; k := k without its lowest bands: the four words shifted down by r2 words and r1 bits (r1 < 64), then home has no
+; side. (HIGH R n: r2 = 4n / 64, r1 = 4n mod 64.)
+M_high:
+        LOAD8 r8 - - 1 V_B_SR
+        COPY r11 r6
+        SHLI r11 5
+        ADD r11 r8
+        SET r7 0
+Mh_w:
+        COPY r9 r7
+        ADD r9 r2
+        CMPI r9 4
+        JAE Mh_zero
+        LOAD8 r0 r11 r9 8 0
+        SHR r0
+        CMPI r1 0
+        JE Mh_st
+        COPY r10 r9
+        ADDI r10 1
+        CMPI r10 4
+        JAE Mh_st
+        LOAD8 r3 r11 r10 8 0
+        PUSH r1
+        SET r12 64
+        SUB r12 r1
+        COPY r1 r12
+        SHL r3
+        POP r1
+        OR r0 r3
+        JMP Mh_st
+Mh_zero:
+        SET r0 0
+Mh_st:
+        STORE8 r11 r7 8 0 r0
+        ADDI r7 1
+        CMPI r7 4
+        JB Mh_w
+        JMP M_side

@@ -1,0 +1,173 @@
+; big: the cells' powers under a modulus checked. Under p = 2^127 - 1: 3^(p-1) is 1 and 3^((p-1)/2) is p - 1 (half a
+; turn). Then 7^m under m = 7^547 + 4, its cells said from the top, to be read against bign.b's.
+        ; ---- p = 2^127 - 1 at 9003000 ----
+        SET R5 9003000
+        SET R4 9100012
+        STORE R5 R4
+        SET R3 1
+        DO bset
+        SET R0 0
+        SET R1 127
+tp:     SET R4 9100040
+        STORE R0 R4
+        SET R5 9003000
+        SET R3 2
+        DO bmulc
+        SET R4 9100040
+        LOAD R0 R4
+        SET R1 127
+        WALK R0 R1 tp
+        SET R4 9003001
+        LOAD R5 R4
+        SET R6 1
+        TAKE R5 R5 R6
+        STORE R5 R4
+        DO mstart
+        ; x = 3, padded; y = p - 1; z
+        SET R5 9050000
+        SET R4 9100012
+        STORE R5 R4
+        SET R3 3
+        DO bset
+        DO bpad
+        SET R5 9003000
+        SET R4 9100010
+        STORE R5 R4
+        SET R5 9060000
+        SET R4 9100012
+        STORE R5 R4
+        DO bcopy
+        SET R4 9060001
+        LOAD R5 R4
+        SET R6 1
+        TAKE R5 R5 R6
+        STORE R5 R4
+        DO fermat
+        SAYT "3^(p-1) under p = 2^127 - 1: "
+        DO sayz
+        ; y = (p - 1)/2 = 2^126 - 1
+        SET R5 9060000
+        SET R4 9100012
+        STORE R5 R4
+        SET R3 1
+        DO bset
+        SET R0 0
+th:     SET R4 9100040
+        STORE R0 R4
+        SET R5 9060000
+        SET R3 2
+        DO bmulc
+        SET R4 9100040
+        LOAD R0 R4
+        SET R1 126
+        WALK R0 R1 th
+        SET R4 9060001
+        LOAD R5 R4
+        SET R6 1
+        TAKE R5 R5 R6
+        STORE R5 R4
+        DO fermat
+        SAYT "3^((p-1)/2) under p, the top cells first: "
+        DO sayz
+        ; ---- m = 7^547 + 4 ----
+        SET R5 9003000
+        SET R4 9100012
+        STORE R5 R4
+        SET R3 1
+        DO bset
+        SET R0 0
+tm:     SET R4 9100040
+        STORE R0 R4
+        SET R5 9003000
+        SET R3 7
+        DO bmulc
+        SET R4 9100040
+        LOAD R0 R4
+        SET R1 547
+        WALK R0 R1 tm
+        SET R4 9003001
+        LOAD R5 R4
+        SET R6 4
+        ADD R5 R5 R6
+        STORE R5 R4
+        DO mstart
+        SAYT "m = 7^547 + 4: "
+        SET R4 9100000
+        LOAD R5 R4
+        SAY R5
+        SAYT " cells\n"
+        SET R5 9050000
+        SET R4 9100012
+        STORE R5 R4
+        SET R3 7
+        DO bset
+        DO bpad
+        SET R5 9003000
+        SET R4 9100010
+        STORE R5 R4
+        SET R5 9060000
+        SET R4 9100012
+        STORE R5 R4
+        DO bcopy
+        DO fermat
+        SAYT "7^m under m, the top cells first: "
+        DO sayz
+        END
+
+; z (9070000) := x (9050000) ^ y (9060000)
+fermat: SET R5 9050000
+        SET R4 9100010
+        STORE R5 R4
+        SET R5 9060000
+        SET R4 9100011
+        STORE R5 R4
+        SET R5 9070000
+        SET R4 9100012
+        STORE R5 R4
+        DO mpow
+        BACK
+; 9070000's cells, the top three and its lowest, and how many
+sayz:   SET R4 9070000
+        LOAD R6 R4
+        MOVE R7 R6
+        SET R8 0
+sz1:    HOME R7 szd
+        SET R9 1
+        TAKE R7 R7 R9
+        ADD R10 R4 R7
+        STEP R10
+        LOAD R10 R10
+        SAY R10
+        SAYT " "
+        STEP R8
+        SET R9 3
+        SAME R8 R9 szd
+        JUMP sz1
+szd:    SAYT "... lowest "
+        SET R4 9070001
+        LOAD R10 R4
+        SAY R10
+        SAYT "\n"
+        BACK
+; the value at R5 times R3 (below a band), in place, one more cell when it carries
+bmulc:  LOAD R6 R5
+        SET R0 0
+        SET R2 0
+        HOME R6 bmcd
+bmc:    ADD R7 R5 R0
+        STEP R7
+        LOAD R8 R7
+        TIMES R8 R8 R3
+        ADD R8 R8 R2
+        STORE R8 R7
+        MOVE R2 R8
+        HIGH R2 8
+        WALK R0 R6 bmc
+bmcd:   HOME R2 bmce
+        ADD R7 R5 R6
+        STEP R7
+        STORE R2 R7
+        STEP R6
+        STORE R6 R5
+bmce:   BACK
+USE "../k/big.sa"

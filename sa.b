@@ -421,7 +421,13 @@ act sa_line {  ; the instruction on this line
         }
         when ins == 21 { do set_k  text SAT "sa_readp"  do call_t }
         when ins == 22 { do set_i  text SAT "sa_writep"  do call_t }
-        when ins == 25 { do set_i  text SAT "sa_high"  do call_t }
+        when ins == 25 {
+          ; the four words shifted down by 4k bits: whole words, then bits
+          mr = 6  do m_r
+          text SAT "SET r2 "  do a_t  an = (4 * k) / 64  do a_n  do a_nl
+          text SAT "SET r1 "  do a_t  an = (4 * k) % 64  do a_n  do a_nl
+          text SAT "CALL M_high"  do a_line
+        }
         when ins == 26 { do set_k  text SAT "sa_arg"  do call_t }
       }
       when ins == 27 or ins == 28 {

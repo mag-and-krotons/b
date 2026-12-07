@@ -1,0 +1,465 @@
+; big: values of many bands on the structure's assembly, held as cells of 8 bands (the lowest cell first), and their
+; powers under a modulus. A value at cell V: its count of cells at V, its cells from V + 1. One cell times another fits
+; in a register; STORE keeps a cell's lowest 8 bands and HIGH R 8 gives what is carried.
+; Under the modulus a product is closed from the bottom (Montgomery's method, 1985): for each low cell, the multiple of
+; the modulus that makes it close at 8 bands is added, and the cell is dropped; only times and closing at 8 bands.
+; The cells (from 9000000): what is being worked from 9100000:
+;   9100000 the modulus's cells (k)   9100001 its inverse below 8 bands, negated (mp)
+; Routines, with the cell addresses of their values in 9100010 (x), 9100011 (y), 9100012 (z):
+;   DO bset      z := the value R3 (one cell, below 8 bands)
+;   DO bcopy     z := x
+;   DO bmul      9002000 := x * y (k cells each, 2k + 1 cells)
+;   DO redc      9002000 := 9002000 / 12^(8k) under the modulus (9003000); z := it (k cells)
+;   DO mmul      z := x * y / 12^(8k) under the modulus
+;   DO mstart    the modulus at 9003000 taken up: k, mp, and 12^(16k) under it at 9005000 (a modulus sharing a
+;                factor with 12 is refused)
+;   DO mpow      z := x ^ y under the modulus (y a value of cells; x below the modulus), walked twelve at a time
+
+bset:   SET R4 9100012
+        LOAD R5 R4
+        SET R6 1
+        STORE R6 R5
+        STEP R5
+        STORE R3 R5
+        BACK
+
+bcopy:  SET R4 9100010
+        LOAD R5 R4
+        SET R4 9100012
+        LOAD R6 R4
+        LOAD R7 R5
+        SET R0 0
+        STEP R7
+bcl:    ADD R8 R5 R0
+        LOAD R8 R8
+        ADD R9 R6 R0
+        STORE R8 R9
+        WALK R0 R7 bcl
+        BACK
+
+; ---- 9002000 := x * y, k cells each ----
+bmul:   SET R4 9100000
+        LOAD R12 R4            ; k
+        SET R4 9100010
+        LOAD R10 R4
+        STEP R10               ; x's first cell
+        SET R4 9100011
+        LOAD R11 R4
+        STEP R11               ; y's first cell
+        ADD R1 R12 R12
+        STEP R1
+        SET R2 9002001
+        SET R0 0
+        SET R3 0
+bmz:    ADD R4 R2 R0
+        STORE R3 R4
+        WALK R0 R1 bmz
+        SET R0 0               ; i
+bmi:    SET R3 0               ; carried
+        ADD R5 R10 R0
+        LOAD R5 R5             ; x[i]
+        SET R13 0              ; j
+bmj:    ADD R6 R11 R13
+        LOAD R6 R6
+        TIMES R7 R5 R6
+        ADD R8 R0 R13
+        ADD R8 R8 R2           ; 9002001 + i + j
+        LOAD R9 R8
+        ADD R7 R7 R9
+        ADD R7 R7 R3
+        STORE R7 R8
+        MOVE R3 R7
+        HIGH R3 8
+        WALK R13 R12 bmj
+        ADD R8 R0 R12
+        ADD R8 R8 R2
+        STORE R3 R8
+        WALK R0 R12 bmi
+        SET R4 9002000
+        STORE R1 R4
+        BACK
+
+; ---- 9002000 closed from the bottom under the modulus at 9003000; z := the k cells above ----
+redc:   SET R4 9100000
+        LOAD R12 R4            ; k
+        SET R4 9100001
+        LOAD R14 R4            ; mp
+        SET R2 9002001
+        SET R11 9003001
+        ADD R1 R12 R12
+        STEP R1                ; 2k + 1 cells
+        SET R0 0
+rdi:    ADD R4 R2 R0
+        LOAD R5 R4
+        TIMES R5 R5 R14
+        BANDS R5 8             ; u: the multiple that closes this cell
+        SET R3 0
+        SET R13 0
+rdj:    ADD R6 R11 R13
+        LOAD R6 R6
+        TIMES R7 R5 R6
+        ADD R8 R0 R13
+        ADD R8 R8 R2
+        LOAD R9 R8
+        ADD R7 R7 R9
+        ADD R7 R7 R3
+        STORE R7 R8
+        MOVE R3 R7
+        HIGH R3 8
+        WALK R13 R12 rdj
+        ; carried on upward
+        ADD R8 R0 R12
+        ADD R8 R8 R2
+rdc:    HOME R3 rdn
+        LOAD R9 R8
+        ADD R7 R9 R3
+        STORE R7 R8
+        MOVE R3 R7
+        HIGH R3 8
+        STEP R8
+        JUMP rdc
+rdn:    WALK R0 R12 rdi
+        ; what stands above: cells k .. 2k; taken below the modulus if it is not
+        ADD R10 R2 R12         ; its first cell
+        DO rgeq
+        HOME R3 rdout
+        DO rsub
+rdout:  SET R4 9100012
+        LOAD R5 R4
+        STORE R12 R5
+        SET R0 0
+rdo:    ADD R6 R10 R0
+        LOAD R6 R6
+        ADD R7 R5 R0
+        STEP R7
+        STORE R6 R7
+        WALK R0 R12 rdo
+        BACK
+; R3 := 1 if the k + 1 cells from R10 are not below the modulus (cell k of them, then from the top)
+rgeq:   SET R3 1
+        ADD R6 R10 R12
+        LOAD R6 R6
+        HOME R6 rgq1
+        BACK
+rgq1:   MOVE R0 R12
+rgq2:   HOME R0 rgqeq
+        SET R7 1
+        TAKE R0 R0 R7
+        ADD R6 R10 R0
+        LOAD R6 R6
+        ADD R7 R11 R0
+        LOAD R7 R7
+        BEFORE R6 R7 rgqlt
+        BEFORE R7 R6 rgqgt
+        JUMP rgq2
+rgqlt:  SET R3 0
+rgqgt:  BACK
+rgqeq:  BACK
+; the k + 1 cells from R10 less the modulus, in place
+rsub:   SET R3 0               ; owed
+        SET R0 0
+        SET R13 429981696      ; 12^8
+        MOVE R1 R12
+        STEP R1
+rsj:    ADD R6 R10 R0
+        LOAD R6 R6
+        SET R7 0
+        SAME R0 R12 rsm
+        ADD R7 R11 R0
+        LOAD R7 R7
+rsm:    TAKE R6 R6 R7
+        TAKE R6 R6 R3
+        SET R3 0
+        SET R8 0
+        BEFORE R6 R8 rsneg
+        JUMP rsst
+rsneg:  ADD R6 R6 R13
+        SET R3 1
+rsst:   ADD R8 R10 R0
+        STORE R6 R8
+        WALK R0 R1 rsj
+        BACK
+
+mmul:   DO bmul
+        DO redc
+        BACK
+
+; ---- the modulus at 9003000 taken up ----
+mstart: SET R4 9003000
+        LOAD R12 R4
+        SET R4 9100000
+        STORE R12 R4
+        ; m0's inverse below one band, by trying 1 .. 11; then doubled in bands three times: x := x (2 - m0 x)
+        SET R4 9003001
+        LOAD R5 R4             ; m0
+        SET R6 1
+msi:    TIMES R7 R5 R6
+        BANDS R7 1
+        SET R8 1
+        SAME R7 R8 msf
+        STEP R6
+        SET R8 12
+        SAME R6 R8 msbad       ; no inverse: the modulus shares a factor with 12
+        JUMP msi
+msbad:  SAYT "big: a modulus sharing a factor with 12 (2 or 3) cannot be closed from the bottom\n"
+        END
+msf:    SET R9 0
+        SET R10 3
+msn:    TIMES R7 R5 R6
+        BANDS R7 8
+        SET R8 2
+        TAKE R7 R8 R7
+        SET R8 0
+        BEFORE R7 R8 msneg
+        JUMP msok
+msneg:  SET R8 429981696
+        ADD R7 R7 R8
+msok:   TIMES R6 R6 R7
+        BANDS R6 8
+        WALK R9 R10 msn
+        ; mp = 12^8 - inverse
+        SET R8 429981696
+        TAKE R6 R8 R6
+        SET R4 9100001
+        STORE R6 R4
+        ; 12^(16k) under the modulus, at 9005000: 1, then 16k times: times 12, less the modulus while not below
+        SET R4 9005000
+        ADD R5 R12 R12
+        STEP R5                ; k + 1 cells of room used: k cells and one over
+        MOVE R5 R12
+        STEP R5
+        STORE R5 R4
+        SET R0 1
+        SET R4 9005001
+        STORE R0 R4
+        SET R0 1
+        MOVE R7 R12
+msz:    SAME R0 R7 msz2
+        SET R4 9005001
+        ADD R4 R4 R0
+        SET R6 0
+        STORE R6 R4
+        STEP R0
+        JUMP msz
+msz2:   SET R4 9005001
+        ADD R4 R4 R12
+        SET R6 0
+        STORE R6 R4
+        SET R0 0
+        SET R4 16
+        TIMES R1 R12 R4
+mst:    SET R4 9100020
+        STORE R0 R4
+        ; times 12, cell by cell
+        SET R3 0
+        SET R13 0
+        MOVE R14 R12
+        STEP R14
+mst12:  SET R4 9005001
+        ADD R4 R4 R13
+        LOAD R5 R4
+        SET R6 12
+        TIMES R5 R5 R6
+        ADD R5 R5 R3
+        STORE R5 R4
+        MOVE R3 R5
+        HIGH R3 8
+        WALK R13 R14 mst12
+        ; less the modulus while not below it
+        SET R10 9005001
+        SET R11 9003001
+mstl:   DO rgeq
+        HOME R3 mstn
+        DO rsub
+        JUMP mstl
+mstn:   SET R4 9100020
+        LOAD R0 R4
+        SET R4 9100000
+        LOAD R12 R4
+        SET R4 16
+        TIMES R1 R12 R4
+        WALK R0 R1 mst
+        SET R4 9005000
+        STORE R12 R4
+        BACK
+
+; ---- z := x ^ y under the modulus, walked twelve at a time (Montgomery form throughout) ----
+; table b^d (d 0 .. 11) at 9010000 + 1000 d; the running value at 9030000, its fourth at 9031000, eighth at 9032000
+mpow:   SET R4 9100012
+        LOAD R5 R4
+        SET R4 9100030
+        STORE R5 R4            ; z kept
+        SET R4 9100010
+        LOAD R5 R4
+        SET R4 9100031
+        STORE R5 R4            ; x kept
+        SET R4 9100011
+        LOAD R5 R4
+        SET R4 9100032
+        STORE R5 R4            ; y kept
+        ; b^1 in Montgomery form: x * 12^(16k) closed once
+        SET R4 9100031
+        LOAD R5 R4
+        SET R4 9100010
+        STORE R5 R4
+        SET R5 9005000
+        SET R4 9100011
+        STORE R5 R4
+        SET R5 9011000
+        SET R4 9100012
+        STORE R5 R4
+        DO mmul
+        ; b^0: 1 * 12^(16k) closed once
+        SET R5 9040000
+        SET R4 9100012
+        STORE R5 R4
+        SET R3 1
+        DO bset
+        DO bpad
+        SET R5 9040000
+        SET R4 9100010
+        STORE R5 R4
+        SET R5 9005000
+        SET R4 9100011
+        STORE R5 R4
+        SET R5 9010000
+        SET R4 9100012
+        STORE R5 R4
+        DO mmul
+        ; b^d = b^(d-1) * b
+        SET R0 2
+mpt:    SET R4 9100021
+        STORE R0 R4
+        SET R5 1000
+        SET R6 1
+        TAKE R7 R0 R6
+        TIMES R7 R7 R5
+        SET R8 9010000
+        ADD R7 R7 R8
+        SET R4 9100010
+        STORE R7 R4
+        SET R7 9011000
+        SET R4 9100011
+        STORE R7 R4
+        TIMES R7 R0 R5
+        ADD R7 R7 R8
+        SET R4 9100012
+        STORE R7 R4
+        DO mmul
+        SET R4 9100021
+        LOAD R0 R4
+        SET R1 12
+        WALK R0 R1 mpt
+        ; the running value: b^0
+        SET R5 9010000
+        SET R4 9100010
+        STORE R5 R4
+        SET R5 9030000
+        SET R4 9100012
+        STORE R5 R4
+        DO bcopy
+        ; the exponent's bands from the top: cell c = j / 8, band j mod 8
+        SET R4 9100032
+        LOAD R5 R4
+        LOAD R6 R5             ; its cells
+        SET R7 8
+        TIMES R6 R6 R7         ; its bands
+        SET R4 9100022
+        STORE R6 R4
+mpb:    SET R4 9100022
+        LOAD R6 R4
+        HOME R6 mpdone
+        SET R7 1
+        TAKE R6 R6 R7
+        STORE R6 R4
+        ; r := r^12: r^2, r^4 (kept), r^8, r^12
+        SET R5 9030000
+        SET R7 9030000
+        SET R8 9030000
+        DO mm3
+        SET R5 9030000
+        SET R7 9030000
+        SET R8 9031000
+        DO mm3
+        SET R5 9031000
+        SET R7 9031000
+        SET R8 9032000
+        DO mm3
+        SET R5 9032000
+        SET R7 9031000
+        SET R8 9030000
+        DO mm3
+        ; times b to this band: the band = (cell >> 4 * (j mod 8)) closed at one band; its steps from home
+        SET R4 9100022
+        LOAD R6 R4
+        SET R4 9100032
+        LOAD R5 R4
+        ; cell index and band index by walking: j = 8 c + d
+        SET R9 0
+        MOVE R10 R6
+        SET R11 8
+mpcd:   BEFORE R10 R11 mpcdd
+        TAKE R10 R10 R11
+        STEP R9
+        JUMP mpcd
+mpcdd:  ADD R5 R5 R9
+        STEP R5
+        LOAD R5 R5             ; the cell
+        HIGH R5 0
+        MOVE R12 R10
+mph:    HOME R12 mphd
+        HIGH R5 1
+        SET R13 1
+        TAKE R12 R12 R13
+        JUMP mph
+mphd:   BANDS R5 1             ; the band's value: 0 .. 11
+        SET R7 1000
+        TIMES R7 R5 R7
+        SET R8 9010000
+        ADD R7 R7 R8
+        SET R5 9030000
+        SET R8 9030000
+        DO mm3
+        JUMP mpb
+        ; out of Montgomery form: times 1 closed once
+mpdone: SET R5 9040000
+        SET R4 9100012
+        STORE R5 R4
+        SET R3 1
+        DO bset
+        DO bpad
+        SET R5 9030000
+        SET R4 9100010
+        STORE R5 R4
+        SET R5 9040000
+        SET R4 9100011
+        STORE R5 R4
+        SET R4 9100030
+        LOAD R5 R4
+        SET R4 9100012
+        STORE R5 R4
+        DO mmul
+        BACK
+; z(R8) := x(R5) * y(R7), closed once
+mm3:    SET R4 9100010
+        STORE R5 R4
+        SET R4 9100011
+        STORE R7 R4
+        SET R4 9100012
+        STORE R8 R4
+        DO mmul
+        BACK
+; the value at z padded with cells at home to k cells
+bpad:   SET R4 9100012
+        LOAD R5 R4
+        SET R4 9100000
+        LOAD R12 R4
+        LOAD R6 R5
+bpl:    SAME R6 R12 bpd
+        STEP R6
+        ADD R7 R5 R6
+        SET R8 0
+        STORE R8 R7
+        JUMP bpl
+bpd:    STORE R12 R5
+        BACK
